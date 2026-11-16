@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Retroactive Inhibition</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  :root{
+    --bg:#F6F8FC; --surface:#FFFFFF; --fg:#17213B; --muted:#5E6B86;
+    --line:#E1E7F0; --accent:#1E2761; --accent-soft:#EAF0FB; --accent-text:#FFFFFF;
+    --heading:#1E2761; --good:#2E7D46; --good-soft:#E6F2EA; --amber:#B9791F; --amber-soft:#F9EFDC;
+    --bad:#B4432F; --bad-soft:#F8E7E3; --c2:#B9791F;
+    --shadow:0 1px 2px rgba(23,33,59,.06),0 8px 24px rgba(23,33,59,.07);
+    --fsans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+    --fserif:"Spectral",Georgia,serif;
+    --fmono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --bg:#0F1424; --surface:#161D31; --fg:#E9EDF7; --muted:#9BA6C1;
+    --line:#28314C; --accent:#5B79C2; --accent-soft:#1B2640; --accent-text:#FFFFFF;
+    --heading:#C8D4F2; --good:#6FC487; --good-soft:#15291D; --amber:#E0A64C; --amber-soft:#2A2213;
+    --bad:#E27A65; --bad-soft:#2D1915; --c2:#E0A64C;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--fg);font-family:var(--fsans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+  .app{max-width:36rem;margin:0 auto;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));
+    padding-top:max(22px,env(safe-area-inset-top,0px));
+    padding-bottom:max(40px,env(safe-area-inset-bottom,0px))}
+  h1,h2,h3{font-family:var(--fserif);color:var(--heading);margin:0;font-weight:600;text-wrap:balance}
+  p{margin:0}
+  .kicker{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 .45rem}
+  .muted{color:var(--muted)}
+  .small{font-size:.86rem}
+  .stack{display:flex;flex-direction:column;gap:18px}
+  .stack-sm{display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px}
+  label.field{display:flex;flex-direction:column;gap:6px;font-size:.85rem;font-weight:500;color:var(--muted)}
+  input[type=text],select{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;width:100%}
+  input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{font:inherit;cursor:pointer;border:none;border-radius:11px}
+  .btn{background:var(--accent);color:var(--accent-text);padding:14px 18px;font-weight:600;font-size:1rem;width:100%}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn-ghost{background:transparent;color:var(--accent);border:1px solid var(--line);padding:12px 16px;font-weight:600;width:100%}
+  .btn:focus-visible,.btn-ghost:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .tag{display:inline-block;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+  ol.steps{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:9px}
+  .toggle{display:flex;gap:12px;align-items:flex-start;font-size:.92rem;cursor:pointer}
+  .toggle input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--accent)}
+  details.settings summary{cursor:pointer;font-weight:600;color:var(--accent);font-size:.92rem}
+  details.settings[open] summary{margin-bottom:12px}
+  .steprow{display:flex;gap:6px}
+  .steprow i{flex:1;height:5px;border-radius:999px;background:var(--line)}
+  .steprow i.done{background:var(--accent)} .steprow i.now{background:var(--amber)}
+
+  /* drum */
+  .drum{width:min(84vw,19rem);height:min(36vw,8.5rem);margin:0 auto;border:2px solid var(--line);border-radius:18px;background:var(--surface);
+    box-shadow:var(--shadow),inset 0 0 0 6px var(--bg);display:flex;align-items:center;justify-content:center}
+  .syll{font-family:var(--fmono);font-weight:600;font-size:clamp(2.6rem,14vw,4.4rem);letter-spacing:.08em}
+  #screen-anticip{display:flex;flex-direction:column;gap:12px}
+  .ahead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .ascore{font-family:var(--fmono);font-weight:600;font-size:1rem;color:var(--heading);white-space:nowrap}
+  .afb{min-height:1.6rem;text-align:center;font-size:.95rem;font-weight:500}
+  .afb .ok{color:var(--good)} .afb .no{color:var(--bad)} .afb code{font-family:var(--fmono);font-weight:600;letter-spacing:.06em}
+  #a-in{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-family:var(--fmono);font-weight:600;font-size:1.4rem;padding:12px}
+  .dots{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  .dots i{width:14px;height:14px;border-radius:50%;background:var(--line)}
+  .dots i.ok{background:var(--good)} .dots i.no{background:var(--bad)} .dots i.now{outline:2px solid var(--accent);outline-offset:2px}
+  .ahint{font-size:.8rem;color:var(--muted);text-align:center}
+  .drum.flash-ok{border-color:var(--good)} .drum.flash-no{border-color:var(--bad)}
+
+  /* interim */
+  .bigstat{font-family:var(--fserif);font-size:3rem;color:var(--heading);line-height:1}
+  .trail{display:flex;gap:6px;flex-wrap:wrap}
+  .trail span{font-family:var(--fmono);font-size:.82rem;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:3px 8px}
+
+  /* rest interval */
+  #screen-filler{display:flex;flex-direction:column;gap:14px}
+  .ftime{font-family:var(--fmono);font-weight:600;font-size:2.4rem;color:var(--heading);text-align:center;font-variant-numeric:tabular-nums}
+  .fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:22rem;margin:0 auto;width:100%}
+  .ftile{aspect-ratio:1/1;min-height:3.2rem;border-radius:12px;border:2px solid transparent;padding:0}
+  .ftile.miss{border-color:var(--fg)}
+
+  /* report */
+  .report{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:22px;display:flex;flex-direction:column;gap:22px}
+  .rhead{border-bottom:2px solid var(--accent);padding-bottom:14px;display:flex;flex-direction:column;gap:4px}
+  .rhead h2{font-size:1.45rem}
+  .meta{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:.88rem;margin:6px 0 0}
+  .meta dt{color:var(--muted)} .meta dd{margin:0;font-weight:500;min-width:0;overflow-wrap:anywhere}
+  .rsec{display:flex;flex-direction:column;gap:10px}
+  .rsec h3{font-size:1.08rem;display:flex;gap:8px;align-items:baseline}
+  .rsec h3 .n{font-family:var(--fmono);font-size:.8rem;color:var(--muted);font-weight:500}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{background:var(--accent-soft);border-radius:12px;padding:12px 14px}
+  .tile .v{font-family:var(--fserif);font-size:1.6rem;color:var(--heading);line-height:1.1;font-variant-numeric:tabular-nums}
+  .tile .k{font-size:.78rem;color:var(--muted)}
+  .tile.hl{background:var(--good-soft)} .tile.hl .v{color:var(--good)}
+  .chart{width:100%;height:auto;display:block}
+  .chart .ax{stroke:var(--line);stroke-width:1}
+  .chart .gd{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+  .chart .ln{stroke:var(--accent);stroke-width:2.5;fill:none}
+  .chart .ln2{stroke:var(--c2);stroke-width:2.5;fill:none;stroke-dasharray:6 4}
+  .chart .pt{fill:var(--accent)} .chart .pt2{fill:var(--c2)}
+  .chart .br{fill:var(--accent)} .chart .br2{fill:var(--c2)}
+  .chart text{fill:var(--muted);font-family:var(--fsans);font-size:10px}
+  .chart .vl{fill:var(--fg);font-size:11px;font-weight:600}
+  .chart .lbl{fill:var(--fg);font-size:11px}
+  .cap{font-size:.84rem;color:var(--muted)}
+  .tbl-wrap{overflow-x:auto}
+  table.tbl{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+  table.tbl th{text-align:left;font-weight:600;color:var(--muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;padding:6px 6px;border-bottom:1px solid var(--line)}
+  table.tbl td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.tbl td:first-child{color:var(--muted)}
+  .interp p{font-size:.93rem}
+  .interp p+p{margin-top:8px}
+  .classline{font-family:var(--fmono);font-size:.74rem;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--accent);color:var(--accent-text);padding:10px 18px;border-radius:999px;font-size:.88rem;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.show{opacity:1}
+  [hidden]{display:none!important}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media print{
+    :root{--bg:#fff;--surface:#fff;--fg:#000;--muted:#444;--line:#bbb;--accent:#1E2761;--accent-soft:#eef1f7;--heading:#1E2761;--good:#2E7D46;--good-soft:#e9f3ec;--amber-soft:#faf1df;--bad:#B4432F;--c2:#B9791F;color-scheme:light}
+    body{background:#fff}
+    .noprint,.toast{display:none!important}
+    .app{max-width:none;padding:0}
+    .report{box-shadow:none;border:none;padding:0}
+    .rsec,.tiles,table{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- WELCOME -->
+  <section id="screen-welcome" class="stack">
+    <div>
+      <p class="kicker">PSY8103P · Learning &amp; Memory</p>
+      <h1 style="font-size:1.9rem">Retroactive Inhibition</h1>
+      <p class="muted" style="margin-top:6px">Does learning something new make you forget what you learned before? A two-condition experiment on the memory drum, after Müller and Pilzecker (1900).</p>
+    </div>
+    <div class="card stack-sm">
+      <label class="field">Name
+        <input id="in-name" type="text" autocomplete="name" autocorrect="off" spellcheck="false" placeholder="Full name">
+      </label>
+      <label class="field">Class / Roll no.
+        <input id="in-roll" type="text" autocorrect="off" spellcheck="false" placeholder="e.g. MA Sem 1 · 23">
+      </label>
+      <label class="toggle" for="set-sound">
+        <input type="checkbox" id="set-sound" checked>
+        <span><strong>Drum tick sound</strong><br><span class="muted small">A click on every turn of the drum. On iPhone, turn off silent mode to hear it. In class, use earphones or switch this off.</span></span>
+      </label>
+      <details class="settings">
+        <summary>Experimenter settings</summary>
+        <div class="stack-sm">
+          <div class="grid2">
+            <label class="field">List length
+              <select id="set-len"><option value="6">6</option><option value="8" selected>8</option><option value="10">10</option></select>
+            </label>
+            <label class="field">Drum rate
+              <select id="set-rate"><option value="2000">2 s</option><option value="2500">2.5 s</option><option value="3000">3 s</option><option value="4000" selected>4 s</option><option value="5000">5 s</option><option value="6000">6 s</option></select>
+            </label>
+          </div>
+          <div class="grid2">
+            <label class="field">Max trials (learning)
+              <select id="set-max"><option value="10">10</option><option value="15" selected>15</option><option value="20">20</option></select>
+            </label>
+            <label class="field">Interpolated trials
+              <select id="set-int"><option value="3">3</option><option value="5" selected>5</option><option value="8">8</option></select>
+            </label>
+          </div>
+          <label class="field">Interpolated material (List B)
+            <select id="set-mat"><option value="similar" selected>Similar: nonsense syllables</option><option value="dissimilar">Dissimilar: 3-digit numbers</option></select>
+          </label>
+          <label class="field">Order of conditions
+            <select id="set-order"><option value="random" selected>Random (counterbalances the class)</option><option value="CE">Control first</option><option value="EC">Experimental first</option></select>
+          </label>
+          <p class="muted small">Each list is learned to one errorless trial. The rest interval is matched in length to the interpolated learning. Use "Dissimilar" for half the class to test the effect of similarity.</p>
+        </div>
+      </details>
+    </div>
+    <p class="muted small">Open this link in <strong>Safari</strong> or <strong>Chrome</strong>, not inside WhatsApp or Instagram. Allow about 25 minutes without interruption.</p>
+    <button class="btn" id="go-overview">Begin</button>
+  </section>
+
+  <!-- OVERVIEW -->
+  <section id="screen-overview" class="stack" hidden>
+    <div><p class="kicker">Instructions to the subject</p><h2 style="font-size:1.4rem">Two parts, three steps each</h2></div>
+    <div class="card"><ol class="steps" id="ov-steps"></ol></div>
+    <div class="card small muted">Work from memory only: no writing, no screenshots. Use the <strong>English (ABC) keyboard</strong>. Stay on this page until the report appears; leaving it during the experiment is recorded in your report.</div>
+    <button class="btn" id="go-part">Start Part 1</button>
+  </section>
+
+  <!-- PHASE INTRO -->
+  <section id="screen-intro" class="stack" hidden>
+    <div class="steprow" id="pi-steps"><i></i><i></i><i></i></div>
+    <div><p class="kicker" id="pi-kicker">Part 1 of 2</p><h2 style="font-size:1.4rem" id="pi-title">Learn List A</h2></div>
+    <div class="card small" id="pi-text"></div>
+    <button class="btn" id="pi-go">Start</button>
+  </section>
+
+  <!-- ANTICIPATION -->
+  <section id="screen-anticip" hidden>
+    <div class="ahead"><span class="tag" id="a-tag">List A · Trial 1</span><span class="ascore" id="a-score">0 / 8</span></div>
+    <div class="drum" id="a-drum"><div class="syll" id="a-syll" aria-hidden="true"></div></div>
+    <div class="afb" id="a-fb" aria-live="polite"></div>
+    <input id="a-in" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="8" placeholder="next?" aria-label="The item you expect next">
+    <div class="dots" id="a-dots"></div>
+    <p class="ahint">Type the item you expect to appear <strong>next</strong>. It is scored the moment the drum turns.</p>
+  </section>
+
+  <!-- INTERIM -->
+  <section id="screen-interim" class="stack" hidden>
+    <div><p class="kicker" id="int-kicker">Trial 1 complete</p><h2 style="font-size:1.3rem" id="int-head">The drum turns again</h2></div>
+    <div class="card stack-sm">
+      <div class="bigstat" id="int-score">–</div>
+      <p class="muted small" id="int-sub">predicted correctly</p>
+      <div class="trail" id="int-trail"></div>
+    </div>
+    <p class="muted small" id="int-note"></p>
+    <button class="btn" id="go-next">Start next trial</button>
+  </section>
+
+  <!-- REST INTERVAL -->
+  <section id="screen-filler" hidden>
+    <div class="ahead"><span class="tag">Rest interval</span><span class="ascore" id="f-found">0 found</span></div>
+    <div class="ftime" id="f-time">0:00</div>
+    <p class="ahint">Tap the one tile that is a slightly different shade. Keep your mind on the tiles, not on List A.</p>
+    <div class="fgrid" id="f-grid"></div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="screen-report" class="stack" hidden>
+    <div class="report" id="report"></div>
+    <div class="stack-sm noprint">
+      <div class="row">
+        <button class="btn" id="btn-print">Print / Save PDF</button>
+        <button class="btn-ghost" id="btn-copy">Copy as text</button>
+      </div>
+      <button class="btn-ghost" id="btn-home">Back to start</button>
+    </div>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+<textarea id="copy-buf" readonly style="position:fixed;left:-9999px;top:0" aria-hidden="true" tabindex="-1"></textarea>
+
+<script>
+(function(){
+  "use strict";
+  var POOL=["ZOF","BAP","KEL","WID","JAT","POJ","MUK","LEB","DAK","NUV","GEB","FAZ","RUK","SIZ","TEV","VUN",
+    "WOZ","ZEB","BIV","DOF","KUP","MIB","NAJ","PEB","ROV","SUZ","TIV","VOK","WEV","ZUN","BOK","DIZ","FOV",
+    "JIV","KOV","LUP","MEV","NOZ","PUV","REZ"];
+  var SCREENS=["welcome","overview","intro","anticip","interim","filler","report"];
+  var P=null, ph=null, running=false, inTrial=false, wake=null, cur=null, aTimer=null, fill=null, fillTimer=null, introAction=null;
+
+  // ---------- helpers ----------
+  function $(id){return document.getElementById(id);}
+  function show(n){SCREENS.forEach(function(s){$("screen-"+s).hidden=(s!==n);});window.scrollTo(0,0);}
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+  function norm(v){return (v||"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function pad(n){return (n<10?"0":"")+n;}
+  function fmtDate(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes());}
+  function mmss(ms){var s=Math.round(ms/1000);return Math.floor(s/60)+":"+pad(s%60);}
+  function dur(ms){var s=Math.round(ms/1000);return Math.floor(s/60)+" min "+pad(s%60)+" s";}
+  var tt=null;function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){t.classList.remove("show");},1800);}
+  function keepAwake(){try{if("wakeLock" in navigator){navigator.wakeLock.request("screen").then(function(w){wake=w;}).catch(function(){});}}catch(e){}}
+  function releaseWake(){try{if(wake)wake.release();}catch(e){}wake=null;}
+  function scriptWarn(v){ if(/[^\x00-\x7F]/.test(v||"")) toast("Switch to the English (ABC) keyboard"); }
+  function genNums(n){var out=[],g=0;while(out.length<n&&g++<5000){var a=1+Math.floor(Math.random()*9),b=Math.floor(Math.random()*10),c=Math.floor(Math.random()*10);
+    if(a===b||b===c||a===c)continue; if((b-a===1&&c-b===1)||(a-b===1&&b-c===1))continue; var s=""+a+b+c; if(out.indexOf(s)===-1)out.push(s);} return out;}
+
+  // ---------- audio ----------
+  var actx=null;
+  function initAudio(){ if(!P||!P.sound) return;
+    try{ if(!actx){var AC=window.AudioContext||window.webkitAudioContext; if(AC) actx=new AC();}
+      if(actx&&actx.state!=="running"){var r=actx.resume(); if(r&&r.catch) r.catch(function(){});}
+      if(actx){var b=actx.createBuffer(1,1,22050),s=actx.createBufferSource(); s.buffer=b; s.connect(actx.destination); s.start(0);}
+    }catch(e){} }
+  function tick(hi){ if(!P||!P.sound||!actx) return;
+    try{ var t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain(); o.type="square"; o.frequency.value=hi?1700:1050;
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.22,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+0.055);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.07);}catch(e){} }
+
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="hidden"&&inTrial&&P){ P.leaves++; }
+    if(document.visibilityState==="visible"&&running){ keepAwake();
+      try{ if(actx&&actx.state!=="running"){var r=actx.resume(); if(r&&r.catch) r.catch(function(){});} }catch(e){} }
+  });
+  window.addEventListener("beforeunload",function(e){ if(P&&!P.end&&P.started){ e.preventDefault(); e.returnValue=""; } });
+
+  // ---------- welcome ----------
+  function initWelcome(){
+    clearTimeout(aTimer); clearInterval(fillTimer); running=false; inTrial=false;
+    try{var n=localStorage.getItem("md_name");if(n)$("in-name").value=n;var r=localStorage.getItem("md_roll");if(r)$("in-roll").value=r;
+        var sd=localStorage.getItem("md_sound");if(sd!==null)$("set-sound").checked=(sd==="1");}catch(e){}
+    show("welcome");
+  }
+  function newExperiment(){
+    var nm=$("in-name").value.trim(), rl=$("in-roll").value.trim(), snd=$("set-sound").checked;
+    try{localStorage.setItem("md_name",nm);localStorage.setItem("md_roll",rl);localStorage.setItem("md_sound",snd?"1":"0");}catch(e){}
+    var len=parseInt($("set-len").value,10), pool=shuffle(POOL.slice()), mat=$("set-mat").value, os=$("set-order").value;
+    var order= os==="CE"?["C","E"]: os==="EC"?["E","C"]: (Math.random()<0.5?["C","E"]:["E","C"]);
+    P={name:nm,roll:rl,sound:snd,len:len,rate:parseInt($("set-rate").value,10),maxT:parseInt($("set-max").value,10),
+       intK:parseInt($("set-int").value,10),material:mat,orderSetting:os,order:order,
+       lists:{C:pool.slice(0,len),E:pool.slice(len,2*len),B:(mat==="similar"?pool.slice(2*len,3*len):genNums(len))},
+       cond:{C:{key:"C"},E:{key:"E"}},part:0,leaves:0,start:new Date(),end:null,started:false};
+    P.cond.C.list=P.lists.C; P.cond.E.list=P.lists.E;
+    var sec=P.rate/1000;
+    $("ov-steps").innerHTML=
+      "<li>The experiment has <strong>two parts</strong>, each with a different list. Each part has three steps.</li>"+
+      "<li><strong>Step 1, learn List A.</strong> "+len+" nonsense syllables turn past the drum window, one every "+sec+" seconds, always in the same order. Type the syllable you expect <strong>next</strong>. Trials repeat until you predict every syllable correctly in one trial.</li>"+
+      "<li><strong>Step 2, an interval.</strong> In one part you will rest with a simple tile game. In the other part you will learn a second list, List B. Both intervals last about the same time.</li>"+
+      "<li><strong>Step 3, memory test.</strong> List A comes back. Predict it again; the first trial measures what you remember, then you keep going until one perfect trial.</li>"+
+      "<li>Do <strong>not</strong> rehearse List A during the interval. Just do what the screen asks.</li>";
+    show("overview");
+  }
+
+  // ---------- flow ----------
+  function curKey(){return P.order[P.part];}
+  function curCond(){return P.cond[curKey()];}
+  function steps(n){ var s=$("pi-steps").children; for(var i=0;i<3;i++){ s[i].className = i<n-1?"done":(i===n-1?"now":""); } }
+  function showIntro(step,title,html,btn,action){
+    steps(step);
+    $("pi-kicker").textContent="Part "+(P.part+1)+" of 2 · Step "+step+" of 3";
+    $("pi-title").textContent=title; $("pi-text").innerHTML=html; $("pi-go").textContent=btn;
+    introAction=action; show("intro");
+  }
+  function beginPart(){
+    P.started=true;
+    var c=curCond();
+    ph={kind:"OL",label:"List A",list:c.list,max:P.maxT,trials:[],reached:null,numeric:false};
+    showIntro(1,"Learn List A",
+      (P.part===1?"<p style='margin-bottom:8px'>Part 2 uses a <strong>new</strong> List A, different from Part 1.</p>":"")+
+      "Predict each syllable before it appears. Trial 1 is for watching the order. Keep going until one trial is completely correct (maximum "+P.maxT+" trials).",
+      "Start trial 1", startAnticipation);
+  }
+  function afterOL(){
+    var c=curCond(); c.OL={trials:ph.trials,reached:ph.reached}; c.olEnd=Date.now();
+    if(c.key==="E"){
+      ph={kind:"INT",label:"List B",list:P.lists.B,fixed:P.intK,trials:[],reached:null,numeric:P.material!=="similar"};
+      showIntro(2,"Learn a new list: List B",
+        "Now learn a <strong>different</strong> list, List B"+(ph.numeric?", made of 3-digit numbers":"")+", in the same way. You will get exactly <strong>"+P.intK+" trials</strong>, however well you do. Concentrate on List B.",
+        "Start List B", startAnticipation);
+    } else {
+      var E=P.cond.E, ms;
+      if(E.intervalMs){ ms=E.intervalMs; c.matched="matched to the measured experimental interval"; }
+      else { ms=P.intK*(P.len*P.rate+Math.min(P.rate,2500)+4000); c.matched="estimated to equal "+P.intK+" interpolated trials"; }
+      showIntro(2,"Rest interval",
+        "For the next <strong>"+mmss(ms)+"</strong> you will play a simple tile game: tap the tile that is a slightly different shade. It moves on to the memory test by itself when the time is up.",
+        "Start the rest interval", function(){ startFiller(ms); });
+    }
+  }
+  function afterInterval(){
+    showIntro(3,"Memory test: List A",
+      "The drum will show your List A from Step 1 again. Predict each syllable as before. The <strong>first trial measures how much you remember</strong>; then keep going until one trial is completely correct.",
+      "Start the memory test", function(){
+        var c=curCond(); c.rlStart=Date.now(); c.intervalMs=c.rlStart-c.olEnd;
+        ph={kind:"RL",label:"List A · test",list:c.list,max:P.maxT,trials:[],reached:null,numeric:false};
+        startAnticipation();
+      });
+  }
+  function afterRL(){
+    var c=curCond(); c.RL={trials:ph.trials,reached:ph.reached};
+    if(P.part===0){
+      P.part=1; steps(4);
+      $("pi-kicker").textContent="Part 1 of 2 complete";
+      $("pi-title").textContent="Take a one-minute break";
+      $("pi-text").innerHTML="Part 1 is done. Rest your eyes for a minute. Part 2 uses <strong>new lists</strong> and the other kind of interval.";
+      $("pi-go").textContent="Start Part 2"; introAction=beginPart; show("intro");
+    } else finish();
+  }
+
+  // ---------- anticipation ----------
+  function startAnticipation(){
+    if(running) return; initAudio(); running=true; inTrial=true; keepAwake();
+    var k=ph.trials.length+1, N=ph.list.length;
+    show("anticip");
+    var inp=$("a-in"); inp.value=""; inp.inputMode=ph.numeric?"numeric":"text"; inp.placeholder=ph.numeric?"next number?":"next?";
+    try{ inp.focus(); }catch(e){}
+    setTimeout(function(){ window.scrollTo(0,0); },350);
+    cur={answers:[],pos:[]};
+    var lim = ph.kind==="INT" ? (" / "+ph.fixed) : (" / "+ph.max);
+    $("a-tag").textContent=ph.label+" · Trial "+k+lim;
+    $("a-score").textContent="0 / "+N;
+    var dots=""; for(var i=0;i<N;i++) dots+='<i id="dot-'+i+'"></i>'; $("a-dots").innerHTML=dots;
+    $("a-fb").innerHTML = (k===1&&ph.kind!=="RL") ? "Trial 1: watch the order. Guess if you like." : "What comes first? Type it now.";
+    aStep(0);
+  }
+  function aStep(i){
+    var N=ph.list.length, el=$("a-syll");
+    el.textContent = i===0 ? "* * *" : ph.list[i-1];
+    tick(i===0);
+    for(var d=0; d<N; d++){ var dt=$("dot-"+d); if(dt) dt.classList.toggle("now", d===i); }
+    aTimer=setTimeout(function(){
+      var g=norm($("a-in").value); $("a-in").value="";
+      var ok=(g===ph.list[i]);
+      cur.answers.push(g); cur.pos.push(ok);
+      var dt=$("dot-"+i); if(dt){ dt.classList.remove("now"); dt.classList.add(ok?"ok":"no"); }
+      $("a-score").textContent=cur.pos.filter(Boolean).length+" / "+N;
+      var drum=$("a-drum"); drum.classList.remove("flash-ok","flash-no"); drum.classList.add(ok?"flash-ok":"flash-no");
+      $("a-fb").innerHTML = ok ? '<span class="ok">✓ Correct: <code>'+ph.list[i]+'</code></span>'
+        : (g ? '<span class="no">✗ You typed <code>'+esc(g)+'</code></span>'
+             : ((ph.trials.length===0&&ph.kind!=="RL") ? '<span style="color:var(--muted)">Learning the order…</span>' : '<span class="no">✗ No answer in time</span>'));
+      if(i<N-1){ aStep(i+1); }
+      else {
+        el.textContent=ph.list[N-1]; tick(false);
+        aTimer=setTimeout(function(){ drum.classList.remove("flash-ok","flash-no"); endAnticipation(); }, Math.min(P.rate,2500));
+      }
+    }, P.rate);
+  }
+  function endAnticipation(){
+    running=false; inTrial=false;
+    try{ $("a-in").blur(); }catch(e){}
+    var t=classify(cur.answers, ph.list);
+    ph.trials.push(t);
+    var k=ph.trials.length, N=ph.list.length;
+    if(ph.kind==="INT"){ if(k>=ph.fixed){ afterOL_or(); return; } }
+    else {
+      if(t.correct===N){ ph.reached=k; afterOL_or(); return; }
+      if(k>=ph.max){ afterOL_or(); return; }
+    }
+    $("int-kicker").textContent=ph.label+" · Trial "+k+" complete";
+    $("int-head").textContent = ph.kind==="RL"&&k===1 ? "Memory test recorded. Now relearn it" : "The drum turns again";
+    $("int-score").textContent=t.correct+" / "+N;
+    $("int-sub").textContent="predicted correctly";
+    $("int-trail").innerHTML=ph.trials.map(function(x,i){return "<span>T"+(i+1)+": "+x.correct+"</span>";}).join("");
+    $("int-note").textContent = ph.kind==="INT"
+      ? "List B: trial "+(k+1)+" of exactly "+ph.fixed+"."
+      : "Same list, same order. Goal: every item correct in one trial (maximum "+ph.max+" trials).";
+    $("go-next").textContent="Start trial "+(k+1);
+    show("interim");
+  }
+  function afterOL_or(){ if(ph.kind==="OL") afterOL(); else if(ph.kind==="INT"){ var c=curCond(); c.interval={kind:"learn",trials:ph.trials}; afterInterval(); } else afterRL(); }
+  function classify(ans,list){
+    var c=0,oe=0,intr=0,om=0,bi=0,pos=[];
+    ans.forEach(function(a,i){
+      if(a===list[i]){c++;pos.push(true);}
+      else{ pos.push(false);
+        if(!a) om++;
+        else if(list.indexOf(a)!==-1) oe++;
+        else { intr++; if(list!==P.lists.B && P.lists.B.indexOf(a)!==-1) bi++; } }
+    });
+    return {answers:ans,pos:pos,correct:c,order:oe,intr:intr,omit:om,bIntr:bi};
+  }
+
+  // ---------- rest interval (non-verbal filler) ----------
+  function startFiller(ms){
+    if(running) return; running=true; inTrial=true; keepAwake();
+    fill={ms:ms,end:Date.now()+ms,found:0,misses:0};
+    $("f-found").textContent="0 found";
+    show("filler"); newGrid(); fillTick(); fillTimer=setInterval(fillTick,250);
+  }
+  function fillTick(){
+    var left=Math.max(0,fill.end-Date.now()); $("f-time").textContent=mmss(left);
+    if(left<=0){ clearInterval(fillTimer); running=false; inTrial=false;
+      curCond().interval={kind:"rest",ms:fill.ms,found:fill.found}; afterInterval(); }
+  }
+  function newGrid(){
+    var g=$("f-grid"); g.innerHTML="";
+    var n=16, odd=Math.floor(Math.random()*n), h=Math.floor(Math.random()*360), s=50+Math.floor(Math.random()*20), l=52;
+    var d=Math.max(5,18-Math.floor(fill.found/3)*2);
+    for(var i=0;i<n;i++){
+      var b=document.createElement("button"); b.className="ftile"; b.type="button";
+      b.setAttribute("aria-label","tile "+(i+1));
+      b.style.background="hsl("+h+","+s+"%,"+(i===odd?l+d:l)+"%)";
+      (function(isOdd,btn){ btn.onclick=function(){
+        if(isOdd){ fill.found++; $("f-found").textContent=fill.found+" found"; newGrid(); }
+        else { fill.misses++; btn.classList.add("miss"); setTimeout(function(){btn.classList.remove("miss");},300); }
+      }; })(i===odd,b);
+      g.appendChild(b);
+    }
+  }
+
+  // ---------- charts ----------
+  function ticks(max){ if(max<=4){var a=[];for(var i=0;i<=max;i++)a.push(i);return a;} return [0,Math.round(max/2),max]; }
+  function bars2(a,b,maxY,yTitle){
+    var W=340,H=210,pl=38,pr=12,pt=18,pb=40,iw=W-pl-pr,ih=H-pt-pb;
+    function y(v){return pt+ih-(v/maxY)*ih;}
+    var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Recall of List A by condition">';
+    ticks(maxY).forEach(function(tv){ s+='<line class="gd" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(tv)+'" y2="'+y(tv)+'"/><text x="'+(pl-6)+'" y="'+(y(tv)+3)+'" text-anchor="end">'+tv+'</text>'; });
+    s+='<line class="ax" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+(pt+ih)+'" y2="'+(pt+ih)+'"/>';
+    [[a,"Control (rest)","br",pl+iw*0.28],[b,"Experimental (List B)","br2",pl+iw*0.72]].forEach(function(r){
+      var bw=60, cx=r[3];
+      s+='<rect class="'+r[2]+'" x="'+(cx-bw/2)+'" y="'+y(r[0])+'" width="'+bw+'" height="'+Math.max(0,(pt+ih)-y(r[0]))+'" rx="3"/>';
+      s+='<text class="vl" x="'+cx+'" y="'+(y(r[0])-6)+'" text-anchor="middle">'+r[0]+'</text>';
+      s+='<text class="lbl" x="'+cx+'" y="'+(pt+ih+16)+'" text-anchor="middle">'+r[1]+'</text>';
+    });
+    s+='<text transform="translate(11 '+(pt+ih/2)+') rotate(-90)" text-anchor="middle">'+esc(yTitle)+'</text></svg>';
+    return s;
+  }
+  function lines2(a,b,maxY){
+    var W=340,H=220,pl=38,pr=12,pt=30,pb=40,iw=W-pl-pr,ih=H-pt-pb,n=Math.max(a.length,b.length,2);
+    function x(i){return pl+i*iw/(n-1);} function y(v){return pt+ih-(v/maxY)*ih;}
+    var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Original learning curves for both lists">';
+    ticks(maxY).forEach(function(tv){ s+='<line class="gd" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(tv)+'" y2="'+y(tv)+'"/><text x="'+(pl-6)+'" y="'+(y(tv)+3)+'" text-anchor="end">'+tv+'</text>'; });
+    s+='<line class="ax" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+(pt+ih)+'" y2="'+(pt+ih)+'"/>';
+    for(var i=0;i<n;i++){ if(n<=12||i%2===0||i===n-1) s+='<text x="'+x(i)+'" y="'+(pt+ih+14)+'" text-anchor="middle">'+(i+1)+'</text>'; }
+    [[a,"ln","pt"],[b,"ln2","pt2"]].forEach(function(r){
+      if(r[0].length>1) s+='<path class="'+r[1]+'" d="'+r[0].map(function(v,i){return (i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1);}).join(" ")+'"/>';
+      r[0].forEach(function(v,i){ s+='<circle class="'+r[2]+'" cx="'+x(i)+'" cy="'+y(v)+'" r="3.2"/>'; });
+    });
+    s+='<rect class="br" x="'+pl+'" y="8" width="14" height="4" rx="2"/><text class="lbl" x="'+(pl+20)+'" y="13">Control list</text>';
+    s+='<rect class="br2" x="'+(pl+120)+'" y="8" width="14" height="4" rx="2"/><text class="lbl" x="'+(pl+140)+'" y="13">Experimental list</text>';
+    s+='<text x="'+(pl+iw/2)+'" y="'+(H-6)+'" text-anchor="middle">Trial</text>';
+    s+='<text transform="translate(11 '+(pt+ih/2)+') rotate(-90)" text-anchor="middle">Correct anticipations</text></svg>';
+    return s;
+  }
+
+  // ---------- analysis ----------
+  function trialsTo(x){ return x.reached || P.maxT; }
+  function analyse(){
+    var C=P.cond.C, E=P.cond.E, N=P.len;
+    var A={N:N};
+    A.cRecall=C.RL.trials[0].correct; A.eRecall=E.RL.trials[0].correct;
+    A.ri = A.cRecall>0 ? Math.round(((A.cRecall-A.eRecall)/A.cRecall)*1000)/10 : null;
+    A.cOL=trialsTo(C.OL); A.eOL=trialsTo(E.OL); A.cRL=trialsTo(C.RL); A.eRL=trialsTo(E.RL);
+    A.cOLcap=!C.OL.reached; A.eOLcap=!E.OL.reached; A.cRLcap=!C.RL.reached; A.eRLcap=!E.RL.reached;
+    A.cSav=Math.round(((A.cOL-A.cRL)/A.cOL)*1000)/10; A.eSav=Math.round(((A.eOL-A.eRL)/A.eOL)*1000)/10;
+    A.bIntrFirst=E.RL.trials[0].bIntr; A.bIntrAll=E.RL.trials.reduce(function(s,t){return s+t.bIntr;},0);
+    A.cIntr=C.RL.trials[0]; A.eIntr=E.RL.trials[0];
+    A.cInt=C.intervalMs; A.eInt=E.intervalMs;
+    return A;
+  }
+  function interpretation(A){
+    var p=[], N=A.N;
+    if(A.ri===null) p.push("<strong>Retroactive inhibition.</strong> Recall in the control condition was 0, so the RI percentage cannot be calculated. Retention after the rest interval was too low to show a difference; a shorter list or a slower drum rate would make the test more sensitive.");
+    else if(A.ri>0) p.push("<strong>Retroactive inhibition.</strong> Recall of List A was lower after learning List B ("+A.eRecall+" of "+N+") than after the rest interval ("+A.cRecall+" of "+N+"), giving RI = <strong>"+A.ri+"%</strong>. Learning new material during the retention interval impaired retention of the earlier list. This is retroactive inhibition, first described by Müller and Pilzecker (1900), and it supports an interference account of forgetting.");
+    else if(A.ri===0) p.push("<strong>Retroactive inhibition.</strong> Recall was the same in both conditions ("+A.cRecall+" of "+N+"), so no retroactive inhibition was found in this subject.");
+    else p.push("<strong>Retroactive inhibition.</strong> Recall was <em>higher</em> after learning List B ("+A.eRecall+" of "+N+") than after rest ("+A.cRecall+" of "+N+"), RI = "+A.ri+"%. A negative value means no inhibition was found here. Possible reasons include practice or fatigue effects from the order of the parts, differences in list difficulty, or rehearsal of List A during the rest interval.");
+    if(A.bIntrAll>0) p.push("<strong>Evidence of competition.</strong> While recalling List A after learning List B, the subject gave <strong>"+A.bIntrAll+"</strong> response"+(A.bIntrAll===1?"":"s")+" from List B. These intrusions show the two lists competing for the same positions, the response-competition idea of interference theory (McGeoch, 1932). Melton and Irwin (1940) found that intrusions account for only part of retroactive inhibition, and proposed that the original associations are also partly unlearned.");
+    else p.push("<strong>Intrusions.</strong> No List B items intruded during recall of List A. Retroactive inhibition can occur without overt intrusions; Melton and Irwin (1940) attributed part of it to the unlearning of the original associations.");
+    p.push("<strong>Relearning.</strong> Savings on relearning List A were "+A.cSav+"% in the control condition and "+A.eSav+"% in the experimental condition. "+
+      (A.eSav<A.cSav?"Smaller savings after interpolated learning point in the same direction as the recall scores.":"The savings measure does not show the same difference as recall; with so few trials per list, it is a coarse measure for a single subject."));
+    p.push("<strong>Similarity.</strong> List B was "+(P.material==="similar"?"made of nonsense syllables, the same kind of material as List A. Highly similar interpolated material is expected to produce the most interference (McGeoch & McDonald, 1931).":"made of 3-digit numbers, unlike List A. Dissimilar material is expected to produce less interference than similar material (McGeoch & McDonald, 1931); compare your result with classmates who used syllables."));
+    p.push("<strong>Limitations.</strong> This is one subject, with one list per condition. Lists were drawn at random from the same pool, and the order of conditions ("+(P.order[0]==="C"?"control first":"experimental first")+") was "+(P.orderSetting==="random"?"assigned at random to counterbalance practice and fatigue across the class":"set by the experimenter")+". Conclusions about retroactive inhibition should be drawn from the class average.");
+    return p;
+  }
+
+  // ---------- report ----------
+  function finish(){
+    running=false; releaseWake(); P.end=new Date();
+    renderReport(analyse()); show("report");
+  }
+  function classLine(A){
+    return ["RI",P.name||"-",P.roll||"-",(P.order[0]==="C"?"C-first":"E-first"),P.material,"N="+A.N,
+      "C="+A.cRecall,"E="+A.eRecall,"RI%="+(A.ri===null?"NA":A.ri),
+      "OL_C="+A.cOL+(A.cOLcap?"+":""),"OL_E="+A.eOL+(A.eOLcap?"+":""),"RL_C="+A.cRL+(A.cRLcap?"+":""),"RL_E="+A.eRL+(A.eRLcap?"+":""),
+      "Bintr="+A.bIntrAll,"leaves="+P.leaves].join(" | ");
+  }
+  function renderReport(A){
+    var N=A.N, C=P.cond.C, E=P.cond.E, ordTxt=P.order[0]==="C"?"Control → Experimental":"Experimental → Control";
+    var restInfo=C.interval, intInfo=E.interval;
+    var html='';
+    html+='<div class="rhead"><p class="kicker">PSY8103P · Experimental report · Memory drum</p><h2>Retroactive Inhibition</h2>'+
+      '<dl class="meta"><dt>Subject</dt><dd>'+esc(P.name||"(not given)")+'</dd><dt>Class / Roll</dt><dd>'+esc(P.roll||"(not given)")+'</dd>'+
+      '<dt>Date</dt><dd>'+fmtDate(P.start)+'</dd><dt>Design</dt><dd>Within-subjects, two conditions</dd><dt>Order</dt><dd>'+ordTxt+'</dd></dl></div>';
+
+    html+='<div class="rsec"><h3><span class="n">1</span>Aim</h3><p class="small">To study the effect of interpolated learning on the retention of previously learned material (retroactive inhibition).</p></div>';
+    html+='<div class="rsec"><h3><span class="n">2</span>Hypothesis</h3><p class="small">Recall of a learned list will be lower when a second list is learned during the retention interval (experimental condition) than when the interval is filled with an unrelated, non-verbal activity (control condition).</p></div>';
+
+    html+='<div class="rsec"><h3><span class="n">3</span>Method</h3><p class="small">'+
+      '<strong>Design:</strong> within-subjects; each subject served in both conditions with a different list, in the order '+ordTxt+'. '+
+      '<strong>Material:</strong> two lists of '+N+' consonant–vowel–consonant nonsense syllables (List A for each condition) and an interpolated List B of '+N+' '+(P.material==="similar"?"nonsense syllables":"3-digit numbers")+'. '+
+      '<strong>Apparatus:</strong> a simulated memory drum, anticipation method, '+(P.rate/1000)+' s per item. '+
+      '<strong>Scoring:</strong> an anticipation was correct only if it was the exact next item, given before the drum turned. '+
+      '<strong>Conditions:</strong> self-administered on a phone; '+(P.sound?"an audible click marked each turn of the drum":"silent presentation")+'; the subject left the page <strong>'+P.leaves+'</strong> time'+(P.leaves===1?"":"s")+' during the experiment.</p>'+
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Step</th><th>Control</th><th>Experimental</th></tr></thead><tbody>'+
+      '<tr><td>1. Original learning</td><td>List A to one errorless trial (max '+P.maxT+')</td><td>List A to one errorless trial (max '+P.maxT+')</td></tr>'+
+      '<tr><td>2. Retention interval</td><td>Non-verbal tile task, '+dur(restInfo.ms)+' ('+esc(C.matched)+')</td><td>Learning List B, '+P.intK+' trials</td></tr>'+
+      '<tr><td>Interval, end of learning to test</td><td>'+dur(A.cInt)+'</td><td>'+dur(A.eInt)+'</td></tr>'+
+      '<tr><td>3. Retention test</td><td>Recall trial, then relearning to criterion</td><td>Recall trial, then relearning to criterion</td></tr>'+
+      '</tbody></table></div><p class="cap">Table 1. Procedure in each condition.</p></div>';
+
+    html+='<div class="rsec"><h3><span class="n">4</span>Results</h3><div class="tiles">'+
+      '<div class="tile"><div class="v">'+A.cRecall+' / '+N+'</div><div class="k">Recall, control</div></div>'+
+      '<div class="tile"><div class="v">'+A.eRecall+' / '+N+'</div><div class="k">Recall, experimental</div></div>'+
+      '<div class="tile hl" style="grid-column:1/-1"><div class="v">'+(A.ri===null?"Not computable":A.ri+"%")+'</div><div class="k">Retroactive inhibition = (Control − Experimental) ÷ Control × 100</div></div>'+
+      '</div></div>';
+
+    html+='<div class="rsec"><h3><span class="n">4a</span>Recall by condition</h3>'+bars2(A.cRecall,A.eRecall,N,"Recall (items)")+
+      '<p class="cap">Figure 1. Items of List A anticipated correctly on the first trial of the retention test.</p></div>';
+
+    html+='<div class="rsec"><h3><span class="n">4b</span>Summary of measures</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Measure</th><th>Control</th><th>Experimental</th></tr></thead><tbody>'+
+      '<tr><td>Trials to learn List A</td><td>'+A.cOL+(A.cOLcap?"+":"")+'</td><td>'+A.eOL+(A.eOLcap?"+":"")+'</td></tr>'+
+      '<tr><td>Interval activity</td><td>Tile task ('+restInfo.found+' found)</td><td>List B, '+P.intK+' trials (last: '+intInfo.trials[intInfo.trials.length-1].correct+' / '+N+')</td></tr>'+
+      '<tr><td>Recall (first test trial)</td><td><strong>'+A.cRecall+' / '+N+'</strong></td><td><strong>'+A.eRecall+' / '+N+'</strong></td></tr>'+
+      '<tr><td>Recall errors: order · intrusion · omission</td><td>'+A.cIntr.order+' · '+A.cIntr.intr+' · '+A.cIntr.omit+'</td><td>'+A.eIntr.order+' · '+A.eIntr.intr+' · '+A.eIntr.omit+'</td></tr>'+
+      '<tr><td>List B intrusions (whole test)</td><td>—</td><td>'+A.bIntrAll+'</td></tr>'+
+      '<tr><td>Trials to relearn List A</td><td>'+A.cRL+(A.cRLcap?"+":"")+'</td><td>'+A.eRL+(A.eRLcap?"+":"")+'</td></tr>'+
+      '<tr><td>Savings on relearning</td><td>'+A.cSav+'%</td><td>'+A.eSav+'%</td></tr>'+
+      '</tbody></table></div><p class="cap">Table 2. "+" = criterion not reached within '+P.maxT+' trials. Savings = (learning trials − relearning trials) ÷ learning trials × 100.</p></div>';
+
+    html+='<div class="rsec"><h3><span class="n">4c</span>Original learning</h3>'+lines2(C.OL.trials.map(function(t){return t.correct;}),E.OL.trials.map(function(t){return t.correct;}),N)+
+      '<p class="cap">Figure 2. Learning curves for the two List As. Similar curves show that both lists were learned to a comparable degree before the interval.</p></div>';
+
+    html+='<div class="rsec interp"><h3><span class="n">5</span>Discussion</h3>'+interpretation(A).map(function(x){return '<p>'+x+'</p>';}).join("")+'</div>';
+
+    html+='<div class="rsec"><h3><span class="n">6</span>Conclusion</h3><p class="small">'+
+      (A.ri===null?"Retroactive inhibition could not be calculated for this subject because control recall was 0.":
+       A.ri>0?"Interpolated learning reduced recall of the original list from "+A.cRecall+" to "+A.eRecall+" items, a retroactive inhibition of "+A.ri+"%. The hypothesis is supported for this subject.":
+       "No retroactive inhibition was found for this subject (RI = "+A.ri+"%). The hypothesis is not supported here; the class average gives a better test.")+'</p></div>';
+
+    html+='<div class="rsec noprint-ok"><h3><span class="n">·</span>Class data line</h3><p class="cap">Send this one line to your teacher so the class results can be combined.</p><div class="classline" id="classline">'+esc(classLine(A))+'</div></div>';
+    $("report").innerHTML=html;
+  }
+  function reportText(){
+    var A=analyse(), N=A.N, L=[];
+    L.push(classLine(A));
+    L.push("");
+    L.push("RETROACTIVE INHIBITION | MEMORY DRUM | ANTICIPATION METHOD (PSY8103P)");
+    L.push("Subject: "+(P.name||"-")+" | Class/Roll: "+(P.roll||"-")+" | Date: "+fmtDate(P.start));
+    L.push("Design: within-subjects, order "+(P.order[0]==="C"?"Control first":"Experimental first")+" | Lists of "+N+" | Rate "+(P.rate/1000)+" s | List B: "+P.material+", "+P.intK+" trials");
+    L.push("Recall (first test trial): Control "+A.cRecall+"/"+N+" | Experimental "+A.eRecall+"/"+N);
+    L.push("RI = (C - E) / C x 100 = "+(A.ri===null?"not computable":A.ri+"%"));
+    L.push("Trials to learn: C "+A.cOL+" | E "+A.eOL+" ; to relearn: C "+A.cRL+" | E "+A.eRL+" ; savings: C "+A.cSav+"% | E "+A.eSav+"%");
+    L.push("List B intrusions during test: "+A.bIntrAll+" | Left the page: "+P.leaves+" time(s)");
+    return L.join("\n");
+  }
+  function copyReport(){
+    var txt=reportText();
+    function fb(){ var b=$("copy-buf"); b.value=txt; b.select(); try{b.setSelectionRange(0,txt.length);}catch(e){} try{ document.execCommand("copy"); toast("Copied"); }catch(e){ toast("Copy failed, use Print instead"); } }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(function(){toast("Copied");},fb); } else fb();
+  }
+
+  // ---------- wire ----------
+  $("go-overview").onclick=newExperiment;
+  $("go-part").onclick=beginPart;
+  $("pi-go").onclick=function(){ if(introAction) introAction(); };
+  $("go-next").onclick=startAnticipation;
+  $("a-in").addEventListener("keydown",function(e){ if(e.key==="Enter") e.preventDefault(); });
+  $("a-in").addEventListener("input",function(){ scriptWarn(this.value); });
+  $("screen-anticip").addEventListener("click",function(e){ if(e.target.id!=="a-in"){ try{$("a-in").focus();}catch(err){} } });
+  $("btn-print").onclick=function(){ window.print(); };
+  $("btn-copy").onclick=copyReport;
+  $("btn-home").onclick=initWelcome;
+  initWelcome();
+})();
+</script>
+</body>
+</html>
