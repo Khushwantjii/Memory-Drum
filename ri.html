@@ -259,7 +259,7 @@
     "WOZ","ZEB","BIV","DOF","KUP","MIB","NAJ","PEB","ROV","SUZ","TIV","VOK","WEV","ZUN","BOK","DIZ","FOV",
     "JIV","KOV","LUP","MEV","NOZ","PUV","REZ"];
   var SCREENS=["welcome","overview","intro","anticip","interim","filler","report"];
-  var P=null, ph=null, running=false, inTrial=false, wake=null, cur=null, aTimer=null, fill=null, fillTimer=null, introAction=null;
+  var P=null, ph=null, running=false, inTrial=false, wake=null, cur=null, aTimer=null, fill=null, fillTimer=null, introAction=null, introShownAt=0;
 
   // ---------- helpers ----------
   function $(id){return document.getElementById(id);}
@@ -291,7 +291,7 @@
       o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.07);}catch(e){} }
 
   document.addEventListener("visibilitychange",function(){
-    if(document.visibilityState==="hidden"&&inTrial&&P){ P.leaves++; }
+    if(document.visibilityState==="hidden"&&P&&P.started&&!P.end){ P.leaves++; }
     if(document.visibilityState==="visible"&&running){ keepAwake();
       try{ if(actx&&actx.state!=="running"){var r=actx.resume(); if(r&&r.catch) r.catch(function(){});} }catch(e){} }
   });
@@ -332,7 +332,7 @@
     steps(step);
     $("pi-kicker").textContent="Part "+(P.part+1)+" of 2 · Step "+step+" of 3";
     $("pi-title").textContent=title; $("pi-text").innerHTML=html; $("pi-go").textContent=btn;
-    introAction=action; show("intro");
+    introAction=action; introShownAt=Date.now(); show("intro");
   }
   function beginPart(){
     P.started=true;
@@ -352,8 +352,8 @@
         "Start List B", startAnticipation);
     } else {
       var E=P.cond.E, ms;
-      if(E.intervalMs){ ms=E.intervalMs; c.matched="matched to the measured experimental interval"; }
-      else { ms=P.intK*(P.len*P.rate+Math.min(P.rate,2500)+4000); c.matched="estimated to equal "+P.intK+" interpolated trials"; }
+      if(E.intActiveMs){ ms=E.intActiveMs; c.matched="matched to the time spent learning List B"; }
+      else { ms=P.intK*(P.len*P.rate+Math.min(P.rate,2500))+(P.intK-1)*4000; c.matched="estimated to equal "+P.intK+" List B trials"; }
       showIntro(2,"Rest interval",
         "For the next <strong>"+mmss(ms)+"</strong> you will play a simple tile game: tap the tile that is a slightly different shade. It moves on to the memory test by itself when the time is up.",
         "Start the rest interval", function(){ startFiller(ms); });
@@ -375,7 +375,7 @@
       $("pi-kicker").textContent="Part 1 of 2 complete";
       $("pi-title").textContent="Take a one-minute break";
       $("pi-text").innerHTML="Part 1 is done. Rest your eyes for a minute. Part 2 uses <strong>new lists</strong> and the other kind of interval.";
-      $("pi-go").textContent="Start Part 2"; introAction=beginPart; show("intro");
+      $("pi-go").textContent="Start Part 2"; introAction=beginPart; introShownAt=Date.now(); show("intro");
     } else finish();
   }
 
@@ -383,6 +383,7 @@
   function startAnticipation(){
     if(running) return; initAudio(); running=true; inTrial=true; keepAwake();
     var k=ph.trials.length+1, N=ph.list.length;
+    if(ph.kind==="INT"&&k===1) curCond().intStart=Date.now();
     show("anticip");
     var inp=$("a-in"); inp.value=""; inp.inputMode=ph.numeric?"numeric":"text"; inp.placeholder=ph.numeric?"next number?":"next?";
     try{ inp.focus(); }catch(e){}
@@ -439,7 +440,7 @@
     $("go-next").textContent="Start trial "+(k+1);
     show("interim");
   }
-  function afterOL_or(){ if(ph.kind==="OL") afterOL(); else if(ph.kind==="INT"){ var c=curCond(); c.interval={kind:"learn",trials:ph.trials}; afterInterval(); } else afterRL(); }
+  function afterOL_or(){ if(ph.kind==="OL") afterOL(); else if(ph.kind==="INT"){ var c=curCond(); c.intActiveMs=Date.now()-c.intStart; c.interval={kind:"learn",trials:ph.trials,ms:c.intActiveMs}; afterInterval(); } else afterRL(); }
   function classify(ans,list){
     var c=0,oe=0,intr=0,om=0,bi=0,pos=[];
     ans.forEach(function(a,i){
@@ -526,6 +527,7 @@
     A.cOLcap=!C.OL.reached; A.eOLcap=!E.OL.reached; A.cRLcap=!C.RL.reached; A.eRLcap=!E.RL.reached;
     A.cSav=Math.round(((A.cOL-A.cRL)/A.cOL)*1000)/10; A.eSav=Math.round(((A.eOL-A.eRL)/A.eOL)*1000)/10;
     A.bIntrFirst=E.RL.trials[0].bIntr; A.bIntrAll=E.RL.trials.reduce(function(s,t){return s+t.bIntr;},0);
+    A.cBint=C.RL.trials.reduce(function(s,t){return s+t.bIntr;},0);
     A.cIntr=C.RL.trials[0]; A.eIntr=E.RL.trials[0];
     A.cInt=C.intervalMs; A.eInt=E.intervalMs;
     return A;
@@ -538,6 +540,7 @@
     else p.push("<strong>Retroactive inhibition.</strong> Recall was <em>higher</em> after learning List B ("+A.eRecall+" of "+N+") than after rest ("+A.cRecall+" of "+N+"), RI = "+A.ri+"%. A negative value means no inhibition was found here. Possible reasons include practice or fatigue effects from the order of the parts, differences in list difficulty, or rehearsal of List A during the rest interval.");
     if(A.bIntrAll>0) p.push("<strong>Evidence of competition.</strong> While recalling List A after learning List B, the subject gave <strong>"+A.bIntrAll+"</strong> response"+(A.bIntrAll===1?"":"s")+" from List B. These intrusions show the two lists competing for the same positions, the response-competition idea of interference theory (McGeoch, 1932). Melton and Irwin (1940) found that intrusions account for only part of retroactive inhibition, and proposed that the original associations are also partly unlearned.");
     else p.push("<strong>Intrusions.</strong> No List B items intruded during recall of List A. Retroactive inhibition can occur without overt intrusions; Melton and Irwin (1940) attributed part of it to the unlearning of the original associations.");
+    if(P.order[0]==="E"&&A.cBint>0) p.push("<strong>Carry-over from Part 1.</strong> List B was learned in Part 1, and "+A.cBint+" List B item"+(A.cBint===1?"":"s")+" also appeared during the later control test. Earlier learning disrupting later recall is <em>proactive</em> interference, the mirror image of today's effect, and one reason the order of conditions is counterbalanced across the class.");
     p.push("<strong>Relearning.</strong> Savings on relearning List A were "+A.cSav+"% in the control condition and "+A.eSav+"% in the experimental condition. "+
       (A.eSav<A.cSav?"Smaller savings after interpolated learning point in the same direction as the recall scores.":"The savings measure does not show the same difference as recall; with so few trials per list, it is a coarse measure for a single subject."));
     p.push("<strong>Similarity.</strong> List B was "+(P.material==="similar"?"made of nonsense syllables, the same kind of material as List A. Highly similar interpolated material is expected to produce the most interference (McGeoch & McDonald, 1931).":"made of 3-digit numbers, unlike List A. Dissimilar material is expected to produce less interference than similar material (McGeoch & McDonald, 1931); compare your result with classmates who used syllables."));
@@ -554,7 +557,7 @@
     return ["RI",P.name||"-",P.roll||"-",(P.order[0]==="C"?"C-first":"E-first"),P.material,"N="+A.N,
       "C="+A.cRecall,"E="+A.eRecall,"RI%="+(A.ri===null?"NA":A.ri),
       "OL_C="+A.cOL+(A.cOLcap?"+":""),"OL_E="+A.eOL+(A.eOLcap?"+":""),"RL_C="+A.cRL+(A.cRLcap?"+":""),"RL_E="+A.eRL+(A.eRLcap?"+":""),
-      "Bintr="+A.bIntrAll,"leaves="+P.leaves].join(" | ");
+      "Bintr="+A.bIntrAll,"BintrC="+(P.order[0]==="E"?A.cBint:"NA"),"leaves="+P.leaves].join(" | ");
   }
   function renderReport(A){
     var N=A.N, C=P.cond.C, E=P.cond.E, ordTxt=P.order[0]==="C"?"Control → Experimental":"Experimental → Control";
@@ -575,7 +578,7 @@
       '<strong>Conditions:</strong> self-administered on a phone; '+(P.sound?"an audible click marked each turn of the drum":"silent presentation")+'; the subject left the page <strong>'+P.leaves+'</strong> time'+(P.leaves===1?"":"s")+' during the experiment.</p>'+
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Step</th><th>Control</th><th>Experimental</th></tr></thead><tbody>'+
       '<tr><td>1. Original learning</td><td>List A to one errorless trial (max '+P.maxT+')</td><td>List A to one errorless trial (max '+P.maxT+')</td></tr>'+
-      '<tr><td>2. Retention interval</td><td>Non-verbal tile task, '+dur(restInfo.ms)+' ('+esc(C.matched)+')</td><td>Learning List B, '+P.intK+' trials</td></tr>'+
+      '<tr><td>2. Retention interval</td><td>Non-verbal tile task, '+dur(restInfo.ms)+' ('+esc(C.matched)+')</td><td>Learning List B, '+P.intK+' trials, '+dur(intInfo.ms)+'</td></tr>'+
       '<tr><td>Interval, end of learning to test</td><td>'+dur(A.cInt)+'</td><td>'+dur(A.eInt)+'</td></tr>'+
       '<tr><td>3. Retention test</td><td>Recall trial, then relearning to criterion</td><td>Recall trial, then relearning to criterion</td></tr>'+
       '</tbody></table></div><p class="cap">Table 1. Procedure in each condition.</p></div>';
@@ -594,7 +597,7 @@
       '<tr><td>Interval activity</td><td>Tile task ('+restInfo.found+' found)</td><td>List B, '+P.intK+' trials (last: '+intInfo.trials[intInfo.trials.length-1].correct+' / '+N+')</td></tr>'+
       '<tr><td>Recall (first test trial)</td><td><strong>'+A.cRecall+' / '+N+'</strong></td><td><strong>'+A.eRecall+' / '+N+'</strong></td></tr>'+
       '<tr><td>Recall errors: order · intrusion · omission</td><td>'+A.cIntr.order+' · '+A.cIntr.intr+' · '+A.cIntr.omit+'</td><td>'+A.eIntr.order+' · '+A.eIntr.intr+' · '+A.eIntr.omit+'</td></tr>'+
-      '<tr><td>List B intrusions (whole test)</td><td>—</td><td>'+A.bIntrAll+'</td></tr>'+
+      '<tr><td>List B intrusions (whole test)</td><td>'+(P.order[0]==="E"?A.cBint:"—")+'</td><td>'+A.bIntrAll+'</td></tr>'+
       '<tr><td>Trials to relearn List A</td><td>'+A.cRL+(A.cRLcap?"+":"")+'</td><td>'+A.eRL+(A.eRLcap?"+":"")+'</td></tr>'+
       '<tr><td>Savings on relearning</td><td>'+A.cSav+'%</td><td>'+A.eSav+'%</td></tr>'+
       '</tbody></table></div><p class="cap">Table 2. "+" = criterion not reached within '+P.maxT+' trials. Savings = (learning trials − relearning trials) ÷ learning trials × 100.</p></div>';
@@ -634,7 +637,8 @@
   // ---------- wire ----------
   $("go-overview").onclick=newExperiment;
   $("go-part").onclick=beginPart;
-  $("pi-go").onclick=function(){ if(introAction) introAction(); };
+  // ignore taps in the first 0.9 s after an instruction screen appears (a double tap, or a tap meant for the tile game)
+  $("pi-go").onclick=function(){ if(Date.now()-introShownAt<900) return; if(introAction) introAction(); };
   $("go-next").onclick=startAnticipation;
   $("a-in").addEventListener("keydown",function(e){ if(e.key==="Enter") e.preventDefault(); });
   $("a-in").addEventListener("input",function(){ scriptWarn(this.value); });
