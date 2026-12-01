@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Magnitude Estimation: Stevens’ Power Law</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  :root{
+    --bg:#F6F8FC; --surface:#FFFFFF; --fg:#17213B; --muted:#5E6B86;
+    --line:#E1E7F0; --accent:#1E2761; --accent-soft:#EAF0FB; --accent-text:#FFFFFF;
+    --heading:#1E2761; --good:#2E7D46; --good-soft:#E6F2EA; --amber:#B9791F; --amber-soft:#F9EFDC;
+    --bad:#B4432F; --bad-soft:#F8E7E3; --c2:#B9791F;
+    --shadow:0 1px 2px rgba(23,33,59,.06),0 8px 24px rgba(23,33,59,.07);
+    --fsans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+    --fserif:"Spectral",Georgia,serif;
+    --fmono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --bg:#0F1424; --surface:#161D31; --fg:#E9EDF7; --muted:#9BA6C1;
+    --line:#28314C; --accent:#5B79C2; --accent-soft:#1B2640; --accent-text:#FFFFFF;
+    --heading:#C8D4F2; --good:#6FC487; --good-soft:#15291D; --amber:#E0A64C; --amber-soft:#2A2213;
+    --bad:#E27A65; --bad-soft:#2D1915; --c2:#E0A64C;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--fg);font-family:var(--fsans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+  .app{max-width:36rem;margin:0 auto;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));
+    padding-top:max(22px,env(safe-area-inset-top,0px));
+    padding-bottom:max(40px,env(safe-area-inset-bottom,0px))}
+  h1,h2,h3{font-family:var(--fserif);color:var(--heading);margin:0;font-weight:600;text-wrap:balance}
+  p{margin:0}
+  .kicker{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 .45rem}
+  .muted{color:var(--muted)}
+  .small{font-size:.86rem}
+  .stack{display:flex;flex-direction:column;gap:18px}
+  .stack-sm{display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px}
+  label.field{display:flex;flex-direction:column;gap:6px;font-size:.85rem;font-weight:500;color:var(--muted)}
+  input[type=text],select{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;width:100%}
+  input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{font:inherit;cursor:pointer;border:none;border-radius:11px;-webkit-tap-highlight-color:transparent}
+  .btn{background:var(--accent);color:var(--accent-text);padding:14px 18px;font-weight:600;font-size:1rem;width:100%}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn-ghost{background:transparent;color:var(--accent);border:1px solid var(--line);padding:12px 16px;font-weight:600;width:100%}
+  .btn-ghost:disabled{opacity:.4;cursor:default}
+  .btn:focus-visible,.btn-ghost:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .tag{display:inline-block;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+  ol.steps{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:9px}
+  ul.check{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+  ul.check li{display:flex;gap:10px;align-items:flex-start;font-size:.93rem}
+  ul.check li b.n{flex:none;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:.8rem}
+  details.settings summary{cursor:pointer;font-weight:600;color:var(--accent);font-size:.92rem}
+  details.settings[open] summary{margin-bottom:12px}
+  .vol{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .vol button{padding:16px 10px;font-weight:600;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
+  .vol button.played{border-color:var(--good);color:var(--good)}
+
+  /* trial */
+  #screen-trial{display:flex;flex-direction:column;gap:14px}
+  .ahead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .ascore{font-family:var(--fmono);font-weight:600;font-size:.95rem;color:var(--heading);white-space:nowrap}
+  .prog{height:6px;background:var(--line);border-radius:999px;overflow:hidden}
+  .prog i{display:block;height:100%;background:var(--accent);width:0}
+  .stage{height:9.5rem;border-radius:18px;border:2px solid var(--line);background:var(--surface);box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .stage.ref{border-color:var(--c2)}
+  .speaker{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted)}
+  .speaker .wave{display:flex;gap:6px;align-items:center;height:3rem}
+  .speaker .wave i{width:7px;border-radius:4px;background:var(--line);height:30%}
+  .stage.on .speaker .wave i{background:var(--accent)}
+  .stage.ref.on .speaker .wave i{background:var(--c2)}
+  .stage.on .speaker .wave i:nth-child(1){height:45%}.stage.on .speaker .wave i:nth-child(2){height:80%}.stage.on .speaker .wave i:nth-child(3){height:100%}.stage.on .speaker .wave i:nth-child(4){height:70%}.stage.on .speaker .wave i:nth-child(5){height:40%}
+  .bar{position:absolute;top:calc(50% - 7px);height:14px;border-radius:7px;background:var(--accent)}
+  .stage.ref .bar{background:var(--c2)}
+  .slabel{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:.8rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .stage.ref .slabel{color:var(--c2)}
+  .prompt{text-align:center;font-weight:600;font-size:1.02rem;min-height:1.5rem}
+  .numrow{display:flex;gap:10px}
+  #t-in{font-family:var(--fmono);font-size:1.6rem;font-weight:600;text-align:center;padding:12px;flex:1;min-width:0}
+  #t-ok{width:auto;flex:none;padding:0 22px}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tools .btn-ghost{padding:10px 8px;font-size:.88rem}
+  .fb{min-height:1.4rem;text-align:center;font-size:.9rem;font-weight:500;color:var(--amber)}
+  .ahint{font-size:.8rem;color:var(--muted);text-align:center}
+
+  /* report */
+  .report{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:22px;display:flex;flex-direction:column;gap:22px}
+  .rhead{border-bottom:2px solid var(--accent);padding-bottom:14px;display:flex;flex-direction:column;gap:4px}
+  .rhead h2{font-size:1.45rem}
+  .meta{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:.88rem;margin:6px 0 0}
+  .meta dt{color:var(--muted)} .meta dd{margin:0;font-weight:500;min-width:0;overflow-wrap:anywhere}
+  .rsec{display:flex;flex-direction:column;gap:10px}
+  .rsec h3{font-size:1.08rem;display:flex;gap:8px;align-items:baseline}
+  .rsec h3 .n{font-family:var(--fmono);font-size:.8rem;color:var(--muted);font-weight:500}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{background:var(--accent-soft);border-radius:12px;padding:12px 14px}
+  .tile .v{font-family:var(--fserif);font-size:1.5rem;color:var(--heading);line-height:1.1;font-variant-numeric:tabular-nums}
+  .tile .k{font-size:.78rem;color:var(--muted)}
+  .tile.hl{background:var(--good-soft)} .tile.hl .v{color:var(--good)}
+  .tile.am{background:var(--amber-soft)} .tile.am .v{color:var(--amber)}
+  .chart{width:100%;height:auto;display:block}
+  .chart .ax{stroke:var(--muted);stroke-width:1}
+  .chart .gd{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+  .chart .id{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:2 4;fill:none}
+  .chart .ln{stroke:var(--accent);stroke-width:2.5;fill:none}
+  .chart .ln2{stroke:var(--c2);stroke-width:2.5;fill:none}
+  .chart .ft{stroke:var(--accent);stroke-width:2;fill:none;stroke-dasharray:6 4}
+  .chart .ft2{stroke:var(--c2);stroke-width:2;fill:none;stroke-dasharray:6 4}
+  .chart .pt{fill:var(--accent)} .chart .pt2{fill:var(--c2)}
+  .chart text{fill:var(--muted);font-family:var(--fsans);font-size:10px}
+  .chart .vl{fill:var(--fg);font-size:11px;font-weight:600}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+  .legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .cap{font-size:.84rem;color:var(--muted)}
+  .tbl-wrap{overflow-x:auto}
+  table.tbl{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+  table.tbl th{text-align:left;font-weight:600;color:var(--muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;padding:6px 6px;border-bottom:1px solid var(--line)}
+  table.tbl td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.tbl td:first-child{color:var(--muted)}
+  .interp p{font-size:.93rem}
+  .interp p+p{margin-top:8px}
+  .classline{font-family:var(--fmono);font-size:.74rem;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--accent);color:var(--accent-text);padding:10px 18px;border-radius:999px;font-size:.88rem;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.show{opacity:1}
+  [hidden]{display:none!important}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media print{
+    :root{--bg:#fff;--surface:#fff;--fg:#000;--muted:#444;--line:#bbb;--accent:#1E2761;--accent-soft:#eef1f7;--heading:#1E2761;--good:#2E7D46;--good-soft:#e9f3ec;--amber:#B9791F;--amber-soft:#faf1df;--bad:#B4432F;--c2:#B9791F;color-scheme:light}
+    body{background:#fff}
+    .noprint,.toast{display:none!important}
+    .app{max-width:none;padding:0}
+    .report{box-shadow:none;border:none;padding:0}
+    .rsec,.tiles,table{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- WELCOME -->
+  <section id="screen-welcome" class="stack">
+    <div>
+      <p class="kicker">PSY8103P · Psychophysics · Part B</p>
+      <h1 style="font-size:1.9rem">Magnitude Estimation: Stevens’ Power Law</h1>
+      <p class="muted" style="margin-top:6px">How loud does a sound <em>feel</em>, compared with how strong it is? Put numbers on your sensations and find your own exponent, after S. S. Stevens (1957).</p>
+    </div>
+    <div class="card stack-sm">
+      <label class="field">Name
+        <input id="in-name" type="text" autocomplete="name" autocorrect="off" spellcheck="false" placeholder="Full name">
+      </label>
+      <label class="field">Class / Roll no.
+        <input id="in-roll" type="text" autocorrect="off" spellcheck="false" placeholder="e.g. MA Sem 1 · 23">
+      </label>
+      <details class="settings">
+        <summary>Experimenter settings</summary>
+        <div class="stack-sm">
+          <div class="grid2">
+            <label class="field">Rounds per size
+              <select id="set-reps"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select>
+            </label>
+            <label class="field">Line-length block
+              <select id="set-len"><option value="1" selected>Include</option><option value="0">Leave out</option></select>
+            </label>
+          </div>
+          <label class="field">Order of blocks
+            <select id="set-order"><option value="random" selected>Random (counterbalances the class)</option><option value="LS">Loudness first</option><option value="SL">Lines first</option></select>
+          </label>
+          <p class="muted small">Loudness: a 1000 Hz tone at 7 levels, 5 dB apart (30 dB range). Lines: 7 lengths, each 1.41 times the last (8 : 1 range). The middle stimulus is the reference, called “10”.</p>
+        </div>
+      </details>
+    </div>
+    <p class="muted small">Open this link in <strong>Safari</strong> or <strong>Chrome</strong>, not inside WhatsApp or Instagram. You need <strong>earphones</strong> and about 10 minutes without interruption.</p>
+    <button class="btn" id="go-setup">Begin</button>
+  </section>
+
+  <!-- SETUP -->
+  <section id="screen-setup" class="stack" hidden>
+    <div><p class="kicker">Before you start</p><h2 style="font-size:1.4rem">Set up your sound</h2></div>
+    <div class="card">
+      <ul class="check">
+        <li><b class="n">1</b><span>Plug in or connect your <strong>earphones</strong>. Keep the same earphones throughout.</span></li>
+        <li><b class="n">2</b><span>On iPhone, turn <strong>silent mode off</strong> (the switch on the side should not show orange).</span></li>
+        <li><b class="n">3</b><span>Turn off sound effects such as Dolby, “adaptive sound” or an equaliser, if your phone has them.</span></li>
+        <li><b class="n">4</b><span>Sit somewhere quiet. Put the phone on Do Not Disturb.</span></li>
+      </ul>
+    </div>
+    <div class="card stack-sm">
+      <p style="font-weight:600">Volume check</p>
+      <p class="small muted">Play both tones. Adjust your phone’s volume until the <strong>softest is clearly audible</strong> and the <strong>loudest is comfortable</strong>, never loud. Nothing in the experiment is louder than this.</p>
+      <div class="vol">
+        <button id="vol-soft">▶ Softest tone</button>
+        <button id="vol-loud">▶ Loudest tone</button>
+      </div>
+      <p class="small"><strong>Do not change the volume after this point.</strong></p>
+    </div>
+    <button class="btn" id="go-overview" disabled>Both tones are fine</button>
+  </section>
+
+  <!-- OVERVIEW -->
+  <section id="screen-overview" class="stack" hidden>
+    <div><p class="kicker">Instructions to the subject</p><h2 style="font-size:1.4rem">Give each sensation a number</h2></div>
+    <div class="card"><ol class="steps" id="ov-steps"></ol></div>
+    <div class="card small muted">There are no right or wrong answers: we want <strong>your</strong> impression. Stay on this page until the report appears; leaving it is recorded in your report.</div>
+    <button class="btn" id="go-first">Continue</button>
+  </section>
+
+  <!-- BLOCK INTRO -->
+  <section id="screen-intro" class="stack" hidden>
+    <div><p class="kicker" id="bi-kicker">Block 1 of 2</p><h2 style="font-size:1.4rem" id="bi-title">Loudness</h2></div>
+    <div class="card small" id="bi-text"></div>
+    <button class="btn" id="bi-go">Start practice</button>
+  </section>
+
+  <!-- TRIAL -->
+  <section id="screen-trial" hidden>
+    <div class="ahead"><span class="tag" id="t-tag">Practice</span><span class="ascore" id="t-count">1 / 3</span></div>
+    <div class="prog"><i id="t-prog"></i></div>
+    <div class="stage" id="stage">
+      <div class="speaker" id="spk"><div class="wave"><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="bar" id="bar" hidden></div>
+      <div class="slabel" id="slabel"></div>
+    </div>
+    <p class="prompt" id="t-prompt">Listen…</p>
+    <div class="numrow">
+      <input id="t-in" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="number" aria-label="Your number" disabled>
+      <button class="btn" id="t-ok" disabled>Next</button>
+    </div>
+    <div class="tools"><button class="btn-ghost" id="t-replay" disabled>↻ Replay sound</button><button class="btn-ghost" id="t-ref" disabled>Reference (10)</button></div>
+    <div class="fb" id="t-fb" aria-live="polite"></div>
+    <p class="ahint" id="t-hint">Reference = 10. Twice as much → 20. Half as much → 5. Decimals are fine.</p>
+  </section>
+
+  <!-- INTERIM -->
+  <section id="screen-interim" class="stack" hidden>
+    <div><p class="kicker" id="int-kicker">Practice done</p><h2 style="font-size:1.3rem" id="int-head">Now the real trials</h2></div>
+    <div class="card small" id="int-text"></div>
+    <button class="btn" id="int-go">Start</button>
+  </section>
+
+  <!-- REPORT -->
+  <section id="screen-report" class="stack" hidden>
+    <div class="report" id="report"></div>
+    <div class="stack-sm noprint">
+      <div class="row">
+        <button class="btn" id="btn-print">Print / Save PDF</button>
+        <button class="btn-ghost" id="btn-copy">Copy as text</button>
+      </div>
+      <button class="btn-ghost" id="btn-home">Back to start</button>
+    </div>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+<textarea id="copy-buf" readonly style="position:fixed;left:-9999px;top:0" aria-hidden="true" tabindex="-1"></textarea>
+
+<script>
+(function(){
+  "use strict";
+  var SCREENS=["welcome","setup","overview","intro","trial","interim","report"];
+  var DB=[-15,-10,-5,0,5,10,15];                         // loudness levels re reference, dB
+  var LF=[0.354,0.5,0.707,1,1.414,2,2.828];              // line lengths re reference
+  var REF_DB=-21, TONE=0.8, MAXFRAC=0.9;                 // reference tone at -21 dBFS, loudest at -6 dBFS
+  var GROUP=7;                                           // the reference is re-presented every 7 trials
+  var P=null, blk=null, trial=null, wake=null, token=0, busy=false, shownAt=0, intAction=null, heard={soft:false,loud:false};
+
+  // ---------- helpers ----------
+  function $(id){return document.getElementById(id);}
+  function show(n){SCREENS.forEach(function(s){$("screen-"+s).hidden=(s!==n);});window.scrollTo(0,0);shownAt=Date.now();}
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function pad(n){return (n<10?"0":"")+n;}
+  function fmtDate(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes());}
+  function f1(x){return (Math.round(x*10)/10).toFixed(1);}
+  function f2(x){return (Math.round(x*100)/100).toFixed(2);}
+  function g3(x){ if(x>=100) return String(Math.round(x)); if(x>=10) return f1(x); return f2(x); }
+  var tt=null;function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){t.classList.remove("show");},1900);}
+  function keepAwake(){try{if("wakeLock" in navigator){navigator.wakeLock.request("screen").then(function(w){wake=w;}).catch(function(){});}}catch(e){}}
+  function releaseWake(){try{if(wake)wake.release();}catch(e){}wake=null;}
+  function wait(ms,my){ return new Promise(function(res,rej){ setTimeout(function(){ if(my!==token) rej("stale"); else res(); },ms); }); }
+
+  // ---------- audio ----------
+  var actx=null;
+  function ensureAudio(){
+    try{
+      if(navigator.audioSession){ try{ navigator.audioSession.type="playback"; }catch(e){} }
+      if(!actx){ var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return false; actx=new AC(); }
+      if(actx.state!=="running"){ var r=actx.resume(); if(r&&r.catch) r.catch(function(){}); }
+      return true;
+    }catch(e){ return false; }
+  }
+  function tone(db,delay){
+    var t=actx.currentTime+(delay||0.05), a=Math.pow(10,db/20), o=actx.createOscillator(), g=actx.createGain();
+    o.type="sine"; o.frequency.value=1000;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(a,t+0.03); g.gain.setValueAtTime(a,t+TONE-0.03); g.gain.linearRampToValueAtTime(0,t+TONE);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+TONE+0.05);
+    return (t-actx.currentTime)*1000;
+  }
+
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="hidden"){
+      if(P&&P.started&&!P.end) P.leaves++;
+      if(busy&&trial){ token++; busy=false; trial.interrupted=true; }
+    } else if(P&&P.started&&!P.end){ keepAwake(); ensureAudio();
+      if(trial&&trial.interrupted){ trial.interrupted=false; setTimeout(presentTrial,600); } }
+  });
+  window.addEventListener("beforeunload",function(e){ if(P&&P.started&&!P.end){ e.preventDefault(); e.returnValue=""; } });
+
+  // ---------- welcome & setup ----------
+  function initWelcome(){
+    token++; busy=false; trial=null;
+    try{var n=localStorage.getItem("md_name");if(n)$("in-name").value=n;var r=localStorage.getItem("md_roll");if(r)$("in-roll").value=r;}catch(e){}
+    show("welcome");
+  }
+  function goSetup(){
+    var nm=$("in-name").value.trim(), rl=$("in-roll").value.trim();
+    try{localStorage.setItem("md_name",nm);localStorage.setItem("md_roll",rl);}catch(e){}
+    var withLen=$("set-len").value==="1", os=$("set-order").value, order;
+    if(!withLen) order=["L"]; else order= os==="LS"?["L","S"]: os==="SL"?["S","L"]: (Math.random()<0.5?["L","S"]:["S","L"]);
+    P={name:nm,roll:rl,reps:parseInt($("set-reps").value,10),order:order,orderSetting:os,blocks:{},part:0,
+       refChecks:0,replays:0,leaves:0,start:new Date(),end:null,started:false};
+    heard={soft:false,loud:false}; $("vol-soft").classList.remove("played"); $("vol-loud").classList.remove("played");
+    $("go-overview").disabled=true; ensureAudio();
+    show("setup");
+  }
+  function playCheck(which){
+    if(!ensureAudio()){ toast("Sound is not available in this browser"); return; }
+    tone(REF_DB+(which==="soft"?DB[0]:DB[DB.length-1]),0.1);
+    heard[which]=true; $(which==="soft"?"vol-soft":"vol-loud").classList.add("played");
+    if(heard.soft&&heard.loud) $("go-overview").disabled=false;
+  }
+  function goOverview(){
+    var nb=P.order.length;
+    $("ov-steps").innerHTML=
+      "<li>First you meet a <strong>reference</strong>. Its value is always <strong>10</strong>.</li>"+
+      "<li>Then each new stimulus appears on its own. Type a number for <strong>how strong it seems</strong> compared with the reference: twice as strong → <strong>20</strong>, half as strong → <strong>5</strong>, a little more → perhaps 12.</li>"+
+      "<li>Use any positive number, including decimals and numbers above 100. Not zero.</li>"+
+      "<li>"+(nb===2?"There are two blocks, <strong>loudness</strong> and <strong>line length</strong>, in the order the tool chose for you.":"There is one block, <strong>loudness</strong>.")+" The reference comes back every few trials.</li>";
+    show("overview");
+  }
+
+  // ---------- blocks ----------
+  function kindName(k){return k==="L"?"Loudness":"Line length";}
+  function blockIntro(){
+    var k=P.order[P.part], nb=P.order.length;
+    $("bi-kicker").textContent="Block "+(P.part+1)+" of "+nb;
+    $("bi-title").textContent=kindName(k);
+    $("bi-text").innerHTML= k==="L"?
+      "<p>You will hear short tones. Judge how <strong>loud</strong> each one sounds compared with the reference tone (10).</p><p style='margin-top:8px'>You may replay a tone once if you missed it. Start with 3 practice tones.</p>":
+      "<p>You will see horizontal lines. Judge how <strong>long</strong> each one looks compared with the reference line (10). Don’t measure with your fingers: just look.</p><p style='margin-top:8px'>Start with 3 practice lines.</p>";
+    $("bi-go").textContent="Start practice";
+    show("intro");
+  }
+  function makeTrials(k,practice){
+    var lv=k==="L"?DB:LF, list=[];
+    if(practice) return [{k:k,i:6},{k:k,i:0},{k:k,i:4}].map(function(o){o.practice=true;return o;});
+    for(var r=0;r<P.reps;r++){ var g=shuffle([0,1,2,3,4,5,6]); g.forEach(function(i){list.push({k:k,i:i});}); }
+    return list;
+  }
+  function startPractice(){
+    P.started=true; keepAwake(); ensureAudio();
+    var k=P.order[P.part];
+    blk={k:k,trials:makeTrials(k,true),i:0,practice:true};
+    beginTrial();
+  }
+  function startBlock(){
+    var k=P.order[P.part];
+    blk={k:k,trials:makeTrials(k,false),i:0,practice:false,t0:Date.now()};
+    P.blocks[k]=blk;
+    beginTrial();
+  }
+  function beginTrial(){
+    trial=blk.trials[blk.i]; trial.interrupted=false; trial.withRef=(blk.i%GROUP===0);
+    var tot=blk.trials.length;
+    $("t-tag").textContent=blk.practice?("Practice · "+kindName(blk.k)):(kindName(blk.k)+" · block "+(P.part+1));
+    $("t-count").textContent=(blk.i+1)+" / "+tot;
+    $("t-prog").style.width=(100*blk.i/tot)+"%";
+    $("t-fb").textContent=""; $("t-in").value="";
+    $("t-replay").hidden=(blk.k!=="L");
+    $("t-ref").textContent=blk.k==="L"?"Reference (10)":"See reference (10)";
+    $("t-hint").textContent= blk.k==="L"?"Reference = 10. Twice as loud → 20. Half as loud → 5. Decimals are fine.":"Reference = 10. Twice as long → 20. Half as long → 5. Decimals are fine.";
+    trial.replays=0;
+    show("trial");
+    setTimeout(presentTrial,350);
+  }
+  function setInput(on){ $("t-in").disabled=!on; $("t-ok").disabled=!on; $("t-ref").disabled=!on; $("t-replay").disabled=!on||trial.replays>=1;
+    if(on){ try{$("t-in").focus({preventScroll:true});}catch(e){} } }
+  function stageClear(){ var s=$("stage"); s.classList.remove("on","ref"); $("bar").hidden=true; $("spk").hidden=true; $("slabel").textContent=""; }
+  function drawLine(frac,isRef){
+    var s=$("stage"), w=s.clientWidth-24, len=Math.max(8,Math.round(frac*MAXFRAC/LF[6]*w));
+    var maxOff=Math.max(0,w-len), off=12+Math.round(Math.random()*maxOff);
+    var b=$("bar"); b.style.width=len+"px"; b.style.left=off+"px"; b.hidden=false; $("spk").hidden=true;
+    s.classList.toggle("ref",!!isRef); $("slabel").textContent=isRef?"Reference = 10":"";
+  }
+  function playInStage(db,isRef,my){
+    var s=$("stage"); $("spk").hidden=false; $("bar").hidden=true; s.classList.toggle("ref",!!isRef);
+    $("slabel").textContent=isRef?"Reference = 10":"New sound";
+    var lead=tone(db,0.08);
+    return wait(lead,my).then(function(){ s.classList.add("on"); return wait(TONE*1000,my); }).then(function(){ s.classList.remove("on"); });
+  }
+  function presentTrial(){
+    if(!trial) return;
+    var my=++token; busy=true; setInput(false); stageClear();
+    var p;
+    if(trial.k==="L"){
+      if(!ensureAudio()){ toast("Sound is not available in this browser"); }
+      $("t-prompt").textContent= trial.withRef?"First the reference (10)…":"Listen…";
+      p= trial.withRef ? playInStage(REF_DB,true,my).then(function(){ return wait(900,my); }).then(function(){ $("t-prompt").textContent="Now this sound…"; return playInStage(REF_DB+DB[trial.i],false,my); })
+                       : playInStage(REF_DB+DB[trial.i],false,my);
+      p=p.then(function(){ $("t-prompt").textContent="How loud was it? (reference = 10)"; $("slabel").textContent="Type your number"; });
+    } else {
+      $("t-prompt").textContent= trial.withRef?"First the reference (10)…":"Look at the line";
+      p= trial.withRef ? Promise.resolve().then(function(){ drawLine(1,true); return wait(1800,my); }).then(function(){ stageClear(); return wait(450,my); }) : Promise.resolve();
+      p=p.then(function(){ drawLine(LF[trial.i],false); $("t-prompt").textContent="How long is this line? (reference = 10)"; });
+    }
+    p.then(function(){ busy=false; trial.readyAt=Date.now(); setInput(true); }).catch(function(){});
+  }
+  function replay(){
+    if(busy||!trial||trial.k!=="L"||trial.replays>=1) return;
+    trial.replays++; P.replays++;
+    var my=++token; busy=true; setInput(false);
+    playInStage(REF_DB+DB[trial.i],false,my).then(function(){ busy=false; setInput(true); $("slabel").textContent="Type your number"; }).catch(function(){});
+  }
+  function showRef(){
+    if(busy||!trial) return;
+    P.refChecks++;
+    var my=++token; busy=true; setInput(false);
+    var keep=$("t-in").value;
+    if(trial.k==="L"){
+      playInStage(REF_DB,true,my).then(function(){ busy=false; setInput(true); $("t-in").value=keep; $("slabel").textContent="Type your number"; }).catch(function(){});
+    } else {
+      drawLine(1,true);
+      wait(1500,my).then(function(){ drawLine(LF[trial.i],false); busy=false; setInput(true); $("t-in").value=keep; }).catch(function(){});
+    }
+  }
+  function parseNum(v){
+    v=(v||"").trim().replace(/,/g,".").replace(/[^0-9.]/g,"");
+    if(!v||(v.match(/\./g)||[]).length>1) return NaN;
+    return parseFloat(v);
+  }
+  function submit(){
+    if(busy||!trial||$("t-ok").disabled) return;
+    var x=parseNum($("t-in").value);
+    if(!(x>0)){ $("t-fb").textContent="Type a number greater than 0."; return; }
+    if(x>100000){ $("t-fb").textContent="That number is too large. Try again."; return; }
+    trial.est=x; trial.rt=Date.now()-(trial.readyAt||Date.now());
+    setInput(false);
+    if(blk.practice){
+      var lv=(trial.k==="L"?DB[trial.i]>0:LF[trial.i]>1), lw=(trial.k==="L"?DB[trial.i]<0:LF[trial.i]<1), word=trial.k==="L"?"louder":"longer", wordS=trial.k==="L"?"softer":"shorter";
+      var msg="";
+      if(lv&&x<=10) msg="That one was "+word+" than the reference, so its number should be above 10.";
+      else if(lw&&x>=10) msg="That one was "+wordS+" than the reference, so its number should be below 10.";
+      if(msg){ $("t-fb").textContent=msg; setTimeout(nextTrial,2200); return; }
+      $("t-fb").textContent="Good.";
+      setTimeout(nextTrial,700); return;
+    }
+    setTimeout(nextTrial,250);
+  }
+  function nextTrial(){
+    blk.i++;
+    if(blk.i<blk.trials.length){ beginTrial(); return; }
+    trial=null;
+    if(blk.practice){
+      showInterim("Practice done","Now the real trials",
+        "<p>The real block has <strong>"+(7*P.reps)+"</strong> "+(blk.k==="L"?"tones":"lines")+". Trust your first impression; there are no right answers.</p>","Start "+kindName(blk.k).toLowerCase(),startBlock);
+      return;
+    }
+    blk.ms=Date.now()-blk.t0;
+    P.part++;
+    if(P.part<P.order.length) blockIntro(); else finish();
+  }
+  function showInterim(k,h,html,btn,action){
+    $("int-kicker").textContent=k; $("int-head").textContent=h; $("int-text").innerHTML=html; $("int-go").textContent=btn; intAction=action; show("interim");
+  }
+
+  // ---------- analysis ----------
+  function fit(xs,ys){ // least squares on logs
+    var n=xs.length, lx=xs.map(Math.log10), ly=ys.map(Math.log10), mx=0,my=0,i;
+    for(i=0;i<n;i++){mx+=lx[i];my+=ly[i];} mx/=n; my/=n;
+    var sxy=0,sxx=0,syy=0; for(i=0;i<n;i++){sxy+=(lx[i]-mx)*(ly[i]-my);sxx+=(lx[i]-mx)*(lx[i]-mx);syy+=(ly[i]-my)*(ly[i]-my);}
+    var b=sxx?sxy/sxx:0, a=my-b*mx, r2=(sxx&&syy)?(sxy*sxy)/(sxx*syy):0;
+    return {n:b,k:Math.pow(10,a),r2:r2};
+  }
+  function analyseBlock(k){
+    var b=P.blocks[k]; if(!b) return null;
+    var lv=k==="L"?DB:LF;
+    var rows=lv.map(function(l,i){
+      var ests=b.trials.filter(function(t){return t.i===i;}).map(function(t){return t.est;});
+      var gm=Math.pow(10,ests.reduce(function(s,v){return s+Math.log10(v);},0)/ests.length);
+      var x= k==="L"? Math.pow(10,l/20) : l;
+      return {lvl:l,x:x,ests:ests,gm:gm};
+    });
+    var F=fit(rows.map(function(r){return r.x;}),rows.map(function(r){return r.gm;}));
+    var res={k:k,rows:rows,n:F.n,kk:F.k,r2:F.r2,ms:b.ms||0};
+    res.reliable=F.r2>=0.5&&F.n>0.05;
+    res.verdict= !res.reliable?"Unclear":(F.n<0.85?"Squashes":(F.n<=1.15?"Copies":"Magnifies"));
+    if(F.n>0.05){ res.dbDouble=6.02/F.n; res.factor=Math.pow(2,1/F.n); }
+    return res;
+  }
+  function analyse(){ return {L:analyseBlock("L"),S:analyseBlock("S")}; }
+
+  // ---------- charts ----------
+  function linChart(B,cls,ptc,xlab,refx){
+    var W=340,H=210,pl=36,pr=12,pt=12,pb=38,iw=W-pl-pr,ih=H-pt-pb;
+    var xmax=B.rows[6].x*1.05, ymax=Math.max(10*xmax,Math.max.apply(null,B.rows.map(function(r){return r.gm;})))*1.08;
+    function x(v){return pl+v/xmax*iw;} function y(v){return pt+ih-v/ymax*ih;}
+    var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(xlab)+'">';
+    s+='<line class="ax" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/><line class="ax" x1="'+pl+'" x2="'+pl+'" y1="'+pt+'" y2="'+y(0)+'"/>';
+    s+='<line class="id" x1="'+x(0)+'" y1="'+y(0)+'" x2="'+x(xmax)+'" y2="'+y(10*xmax)+'"/>';
+    var yt=niceTicks(ymax); yt.forEach(function(v){ s+='<text x="'+(pl-5)+'" y="'+(y(v)+3)+'" text-anchor="end">'+v+'</text>'; });
+    var xt=refx; xt.forEach(function(v){ s+='<text x="'+x(v)+'" y="'+(y(0)+13)+'" text-anchor="middle">'+v+'</text>'; });
+    var d=B.rows.map(function(r,i){return (i?"L":"M")+x(r.x).toFixed(1)+" "+y(r.gm).toFixed(1);}).join(" ");
+    s+='<path class="'+cls+'" d="'+d+'"/>';
+    B.rows.forEach(function(r){ s+='<circle class="'+ptc+'" cx="'+x(r.x).toFixed(1)+'" cy="'+y(r.gm).toFixed(1)+'" r="3.5"/>'; });
+    s+='<text x="'+(pl+iw/2)+'" y="'+(H-5)+'" text-anchor="middle">'+esc(xlab)+'</text>';
+    return s+'</svg>';
+  }
+  function niceTicks(mx){ var steps=[5,10,20,25,50,100,200,500,1000,2000,5000], st=steps[steps.length-1];
+    for(var i=0;i<steps.length;i++){ if(mx/steps[i]<=5){ st=steps[i]; break; } }
+    var out=[]; for(var v=0;v<=mx;v+=st) out.push(v); return out; }
+  function logChart(A){
+    var W=340,H=240,pl=38,pr=12,pt=12,pb=40,iw=W-pl-pr,ih=H-pt-pb;
+    var all=[]; ["L","S"].forEach(function(k){ if(A[k]) A[k].rows.forEach(function(r){all.push(r);}); });
+    var x0=Math.log10(0.15), x1=Math.log10(6.5);
+    var ylo=Math.min.apply(null,all.map(function(r){return r.gm;})), yhi=Math.max.apply(null,all.map(function(r){return r.gm;}));
+    var y0=Math.floor(Math.log10(Math.min(ylo,1.5))*2)/2, y1=Math.ceil(Math.log10(Math.max(yhi,60))*2)/2;
+    function x(v){return pl+(Math.log10(v)-x0)/(x1-x0)*iw;} function y(v){return pt+ih-(Math.log10(v)-y0)/(y1-y0)*ih;}
+    var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Your estimates on ratio (logarithmic) scales, with fitted straight lines">';
+    [0.2,0.5,1,2,5].forEach(function(v){ s+='<line class="gd" x1="'+x(v)+'" x2="'+x(v)+'" y1="'+pt+'" y2="'+(pt+ih)+'"/><text x="'+x(v)+'" y="'+(pt+ih+13)+'" text-anchor="middle">'+v+'</text>'; });
+    [1,2,5,10,20,50,100,200,500,1000].forEach(function(v){ var lv=Math.log10(v); if(lv<y0-1e-9||lv>y1+1e-9) return; s+='<line class="gd" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(pl-5)+'" y="'+(y(v)+3)+'" text-anchor="end">'+v+'</text>'; });
+    s+='<line class="ax" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+(pt+ih)+'" y2="'+(pt+ih)+'"/><line class="ax" x1="'+pl+'" x2="'+pl+'" y1="'+pt+'" y2="'+(pt+ih)+'"/>';
+    [["L","ft","pt"],["S","ft2","pt2"]].forEach(function(c){ var B=A[c[0]]; if(!B) return;
+      var xa=B.rows[0].x, xb=B.rows[6].x, ya=B.kk*Math.pow(xa,B.n), yb=B.kk*Math.pow(xb,B.n);
+      var cy=function(v){return Math.max(pt,Math.min(pt+ih,y(v)));};
+      s+='<line class="'+c[1]+'" x1="'+x(xa)+'" y1="'+cy(ya)+'" x2="'+x(xb)+'" y2="'+cy(yb)+'"/>';
+      B.rows.forEach(function(r){ s+='<circle class="'+c[2]+'" cx="'+x(r.x).toFixed(1)+'" cy="'+y(r.gm).toFixed(1)+'" r="3.5"/>'; });
+    });
+    s+='<text x="'+(pl+iw/2)+'" y="'+(H-6)+'" text-anchor="middle">stimulus ÷ reference (ratio scale)</text>';
+    return s+'</svg><div class="legend">'+(A.L?'<span><i style="background:var(--accent)"></i>Loudness, slope n = '+f2(A.L.n)+'</span>':'')+(A.S?'<span><i style="background:var(--c2)"></i>Line length, slope n = '+f2(A.S.n)+'</span>':'')+'</div>';
+  }
+
+  // ---------- report ----------
+  function vTile(B,cls){
+    if(!B) return "";
+    return '<div class="tile '+cls+'"><div class="v">n = '+f2(B.n)+'</div><div class="k">'+kindName(B.k)+' exponent · R² = '+f2(B.r2)+'</div></div>';
+  }
+  function interpretation(A){
+    var out=[], L=A.L, S=A.S;
+    if(L){
+      if(!L.reliable) out.push("<strong>Loudness:</strong> your numbers did not rise consistently with the sound (R² = "+f2(L.r2)+"), so the exponent is not trustworthy. Check that the sound was working and that you compared each tone with the reference.");
+      else out.push("<strong>Loudness:</strong> your exponent was <strong>n = "+f2(L.n)+"</strong>. "+(L.n<0.85?"Loudness grew more slowly than the sound pressure: it <strong>squashes</strong>. ":(L.n<=1.15?"Loudness grew roughly in step with the sound pressure. ":"Loudness grew faster than the sound pressure, which is unusual for hearing. "))+
+        "To feel twice as loud, a tone had to rise by about <strong>"+f1(L.dbDouble)+" dB</strong> for you. Stevens’ typical exponent for loudness is about 0.67 relative to sound pressure, and a common rule of thumb is that about 10 dB doubles loudness.");
+    }
+    if(S){
+      if(!S.reliable) out.push("<strong>Line length:</strong> your numbers did not rise consistently with length (R² = "+f2(S.r2)+"), so this exponent is not trustworthy.");
+      else out.push("<strong>Line length:</strong> your exponent was <strong>n = "+f2(S.n)+"</strong>. "+(S.n>=0.85&&S.n<=1.15?"Your numbers followed the lines closely: length <strong>copies</strong> the stimulus, as Stevens found (n ≈ 1). ":"This is further from 1 than is typical for length (n ≈ 1); round-number habits or the range of lengths may have pulled your estimates. ")+
+        "A line had to be about <strong>"+f2(S.factor)+" times</strong> longer to look twice as long.");
+    }
+    if(L&&S&&L.reliable&&S.reliable) out.push("<strong>Comparing the two:</strong> on the ratio scales of Figure 2 both sets of points fall near straight lines, which is the signature of a power law, but the lines have different slopes. That is Stevens’ point against Fechner: each sense has its own exponent, so there is no single logarithmic law for all senses.");
+    out.push("<strong>Limitations:</strong> phone and earphone output is not calibrated, so sound levels are relative, not absolute decibels; people favour round numbers (10, 15, 20); the reference value and the range of stimuli influence estimates; only "+P.reps+" estimates per stimulus were averaged (geometric mean).");
+    return out;
+  }
+  function classLine(A){
+    var L=A.L, S=A.S;
+    return ["STEVENS",P.name||"-",P.roll||"-",(P.order.length===1?"loud-only":(P.order[0]==="L"?"loud-first":"lines-first")),"reps="+P.reps,
+      "n_loud="+(L?f2(L.n):"NA"),"R2_loud="+(L?f2(L.r2):"NA"),"dB2x="+(L&&L.dbDouble?f1(L.dbDouble):"NA"),
+      "n_len="+(S?f2(S.n):"NA"),"R2_len="+(S?f2(S.r2):"NA"),"refchecks="+P.refChecks,"replays="+P.replays,"leaves="+P.leaves].join(" | ");
+  }
+  function renderReport(A){
+    var L=A.L, S=A.S, nb=P.order.length;
+    var ordTxt=nb===1?"Loudness only":(P.order[0]==="L"?"Loudness → Lines":"Lines → Loudness");
+    var html='<div class="rhead"><p class="kicker">PSY8103P · Experimental report · Psychophysics</p><h2>Magnitude Estimation and the Power Law</h2>'+
+      '<dl class="meta"><dt>Subject</dt><dd>'+esc(P.name||"(not given)")+'</dd><dt>Class / Roll</dt><dd>'+esc(P.roll||"(not given)")+'</dd>'+
+      '<dt>Date</dt><dd>'+fmtDate(P.start)+'</dd><dt>Method</dt><dd>Magnitude estimation, reference = 10</dd><dt>Order</dt><dd>'+ordTxt+'</dd></dl></div>';
+    html+='<div class="rsec"><h3><span class="n">1</span>Aim</h3><p class="small">To scale the loudness of tones'+(S?' and the apparent length of lines':'')+' by magnitude estimation, and to determine the exponent of Stevens’ power law, S = k·Iⁿ.</p></div>';
+    html+='<div class="rsec"><h3><span class="n">2</span>Hypotheses</h3><p class="small">(a) Estimates of loudness will follow a power function of sound pressure with an exponent below 1 (loudness “squashes”).'+(S?' (b) Estimates of line length will follow a power function with an exponent close to 1 (length “copies”).':'')+'</p></div>';
+    html+='<div class="rsec"><h3><span class="n">3</span>Method</h3><p class="small">'+
+      '<strong>Loudness stimuli:</strong> 1000 Hz tones, '+(TONE*1000)+' ms, at 7 levels from −15 to +15 dB relative to the reference (5 dB steps), set relative to the subject’s comfortable volume. '+
+      (S?'<strong>Line stimuli:</strong> 7 horizontal lines from 0.35 to 2.8 times the reference length (each 1.41 times the last), shown at a random horizontal position. ':'')+
+      '<strong>Procedure:</strong> the reference (value 10) was presented at the start and every 7 trials; each stimulus was judged '+P.reps+' times in random order, after 3 practice trials per block. Block order: '+ordTxt+'. '+
+      '<strong>Scoring:</strong> the geometric mean of the estimates for each stimulus; the exponent n is the slope of the straight line fitted to log(estimate) against log(stimulus). '+
+      '<strong>Conditions:</strong> self-administered on a phone with earphones; reference re-checked '+P.refChecks+' time'+(P.refChecks===1?"":"s")+'; tones replayed '+P.replays+' time'+(P.replays===1?"":"s")+'; the subject left the page <strong>'+P.leaves+'</strong> time'+(P.leaves===1?"":"s")+'.</p></div>';
+    html+='<div class="rsec"><h3><span class="n">4</span>Results</h3><div class="tiles">'+vTile(L,"")+vTile(S,"am")+
+      (L?'<div class="tile '+(L.verdict==="Squashes"?"hl":"am")+'"><div class="v">'+L.verdict+'</div><div class="k">Loudness'+(L.dbDouble?' · +'+f1(L.dbDouble)+' dB feels twice as loud':'')+'</div></div>':'')+
+      (S?'<div class="tile '+(S.verdict==="Copies"?"hl":"am")+'"><div class="v">'+S.verdict+'</div><div class="k">Line length'+(S.factor?' · ×'+f2(S.factor)+' looks twice as long':'')+'</div></div>':'')+
+      '</div><p class="cap">n below 0.85 = squashes, 0.85–1.15 = copies, above 1.15 = magnifies (teaching bands). R² shows how closely your points fit a power law (1 = perfectly).</p></div>';
+    var tb='<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Stimulus</th><th>Your estimates</th><th>Geometric mean</th></tr></thead><tbody>';
+    if(L) L.rows.forEach(function(r){ tb+='<tr><td>Tone '+(r.lvl>0?"+":"")+r.lvl+' dB (×'+f2(r.x)+')</td><td>'+r.ests.map(g3).join(", ")+'</td><td><strong>'+g3(r.gm)+'</strong></td></tr>'; });
+    if(S) S.rows.forEach(function(r){ tb+='<tr><td>Line ×'+f2(r.x)+'</td><td>'+r.ests.map(g3).join(", ")+'</td><td><strong>'+g3(r.gm)+'</strong></td></tr>'; });
+    tb+='</tbody></table></div>';
+    html+='<div class="rsec"><h3><span class="n">4a</span>Your estimates</h3>'+tb+'<p class="cap">Table 1. Tone levels are shown in dB and as sound pressure relative to the reference (×1 = reference = 10).</p></div>';
+    if(L) html+='<div class="rsec"><h3><span class="n">4b</span>Loudness on ordinary scales</h3>'+linChart(L,"ln","pt","sound pressure ÷ reference",[1,2,3,4,5])+'<p class="cap">Figure 1a. Your loudness estimates. The dotted line shows what “copying” would look like (estimate = 10 × stimulus). A curve that bends below it is a squashing sense.</p></div>';
+    if(S) html+='<div class="rsec"><h3><span class="n">4c</span>Line length on ordinary scales</h3>'+linChart(S,"ln2","pt2","line length ÷ reference",[1,2])+'<p class="cap">Figure 1b. Your length estimates against the same dotted “copying” line.</p></div>';
+    html+='<div class="rsec"><h3><span class="n">4d</span>The power law straightens on ratio scales</h3>'+logChart(A)+'<p class="cap">Figure 2. On ratio (logarithmic) scales a power function becomes a straight line, and its slope is the exponent n. Dashed lines are the fitted power functions.</p></div>';
+    html+='<div class="rsec interp"><h3><span class="n">5</span>Discussion</h3>'+interpretation(A).map(function(x){return '<p>'+x+'</p>';}).join("")+'</div>';
+    var concl=[];
+    if(L) concl.push(L.reliable?("Loudness followed a power function with n = "+f2(L.n)+(L.n<0.85?", below 1, supporting hypothesis (a).":", not below 1; hypothesis (a) is not supported for this subject.")):"The loudness exponent could not be estimated reliably.");
+    if(S) concl.push(S.reliable?("Line length gave n = "+f2(S.n)+(S.n>=0.85&&S.n<=1.15?", close to 1, supporting hypothesis (b).":", not close to 1; hypothesis (b) is not supported for this subject.")):"The length exponent could not be estimated reliably.");
+    html+='<div class="rsec"><h3><span class="n">6</span>Conclusion</h3><p class="small">'+concl.join(" ")+'</p></div>';
+    html+='<div class="rsec"><h3><span class="n">·</span>Class data line</h3><p class="cap">Send this one line to your teacher so the class results can be combined.</p><div class="classline">'+esc(classLine(A))+'</div></div>';
+    $("report").innerHTML=html;
+  }
+  function finish(){
+    P.end=new Date(); releaseWake();
+    var A=analyse(); P.A=A; renderReport(A); show("report");
+  }
+  function reportText(){
+    var A=P.A, L=[];
+    L.push(classLine(A)); L.push("");
+    L.push("MAGNITUDE ESTIMATION | STEVENS' POWER LAW (PSY8103P)");
+    L.push("Subject: "+(P.name||"-")+" | Class/Roll: "+(P.roll||"-")+" | Date: "+fmtDate(P.start));
+    if(A.L){ L.push("Loudness (dB re reference): "+DB.join(", ")); L.push("Geometric means: "+A.L.rows.map(function(r){return g3(r.gm);}).join(", ")); L.push("Exponent n = "+f2(A.L.n)+" (R2 = "+f2(A.L.r2)+")"+(A.L.dbDouble?" | +"+f1(A.L.dbDouble)+" dB feels twice as loud":"")); }
+    if(A.S){ L.push("Line length (x reference): "+LF.join(", ")); L.push("Geometric means: "+A.S.rows.map(function(r){return g3(r.gm);}).join(", ")); L.push("Exponent n = "+f2(A.S.n)+" (R2 = "+f2(A.S.r2)+")"); }
+    L.push("Reference checks: "+P.refChecks+" | Replays: "+P.replays+" | Left the page: "+P.leaves+" time(s)");
+    return L.join("\n");
+  }
+  function copyReport(){
+    var txt=reportText();
+    function fb(){ var b=$("copy-buf"); b.value=txt; b.select(); try{b.setSelectionRange(0,txt.length);}catch(e){} try{ document.execCommand("copy"); toast("Copied"); }catch(e){ toast("Copy failed, use Print instead"); } }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(function(){toast("Copied");},fb); } else fb();
+  }
+
+  // ---------- wire ----------
+  $("go-setup").onclick=goSetup;
+  $("vol-soft").onclick=function(){playCheck("soft");};
+  $("vol-loud").onclick=function(){playCheck("loud");};
+  $("go-overview").onclick=goOverview;
+  $("go-first").onclick=function(){ if(Date.now()-shownAt<600) return; blockIntro(); };
+  $("bi-go").onclick=function(){ if(Date.now()-shownAt<800) return; startPractice(); };
+  $("int-go").onclick=function(){ if(Date.now()-shownAt<800) return; if(intAction) intAction(); };
+  $("t-ok").onclick=submit;
+  $("t-in").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); submit(); } });
+  $("t-in").addEventListener("input",function(){ $("t-fb").textContent=""; });
+  $("t-replay").onclick=replay;
+  $("t-ref").onclick=showRef;
+  $("btn-print").onclick=function(){ window.print(); };
+  $("btn-copy").onclick=copyReport;
+  $("btn-home").onclick=initWelcome;
+  window.__st={get P(){return P;},get trial(){return trial;}};
+  initWelcome();
+})();
+</script>
+</body>
+</html>

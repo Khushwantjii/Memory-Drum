@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loudness Thresholds: Weber and Fechner</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  :root{
+    --bg:#F6F8FC; --surface:#FFFFFF; --fg:#17213B; --muted:#5E6B86;
+    --line:#E1E7F0; --accent:#1E2761; --accent-soft:#EAF0FB; --accent-text:#FFFFFF;
+    --heading:#1E2761; --good:#2E7D46; --good-soft:#E6F2EA; --amber:#B9791F; --amber-soft:#F9EFDC;
+    --bad:#B4432F; --bad-soft:#F8E7E3; --c2:#B9791F;
+    --shadow:0 1px 2px rgba(23,33,59,.06),0 8px 24px rgba(23,33,59,.07);
+    --fsans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+    --fserif:"Spectral",Georgia,serif;
+    --fmono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --bg:#0F1424; --surface:#161D31; --fg:#E9EDF7; --muted:#9BA6C1;
+    --line:#28314C; --accent:#5B79C2; --accent-soft:#1B2640; --accent-text:#FFFFFF;
+    --heading:#C8D4F2; --good:#6FC487; --good-soft:#15291D; --amber:#E0A64C; --amber-soft:#2A2213;
+    --bad:#E27A65; --bad-soft:#2D1915; --c2:#E0A64C;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--fg);font-family:var(--fsans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+  .app{max-width:36rem;margin:0 auto;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));
+    padding-top:max(22px,env(safe-area-inset-top,0px));
+    padding-bottom:max(40px,env(safe-area-inset-bottom,0px))}
+  h1,h2,h3{font-family:var(--fserif);color:var(--heading);margin:0;font-weight:600;text-wrap:balance}
+  p{margin:0}
+  .kicker{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 .45rem}
+  .muted{color:var(--muted)}
+  .small{font-size:.86rem}
+  .stack{display:flex;flex-direction:column;gap:18px}
+  .stack-sm{display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px}
+  label.field{display:flex;flex-direction:column;gap:6px;font-size:.85rem;font-weight:500;color:var(--muted)}
+  input[type=text],select{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;width:100%}
+  input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{font:inherit;cursor:pointer;border:none;border-radius:11px;-webkit-tap-highlight-color:transparent}
+  .btn{background:var(--accent);color:var(--accent-text);padding:14px 18px;font-weight:600;font-size:1rem;width:100%}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn-ghost{background:transparent;color:var(--accent);border:1px solid var(--line);padding:12px 16px;font-weight:600;width:100%}
+  .btn:focus-visible,.btn-ghost:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .tag{display:inline-block;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+  ol.steps{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:9px}
+  ul.check{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+  ul.check li{display:flex;gap:10px;align-items:flex-start;font-size:.93rem}
+  ul.check li b.n{flex:none;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:.8rem}
+  details.settings summary{cursor:pointer;font-weight:600;color:var(--accent);font-size:.92rem}
+  details.settings[open] summary{margin-bottom:12px}
+  .vol{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .vol button{padding:16px 10px;font-weight:600;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
+  .vol button.played{border-color:var(--good);color:var(--good)}
+
+  /* trial */
+  #screen-trial{display:flex;flex-direction:column;gap:16px}
+  .ahead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .ascore{font-family:var(--fmono);font-weight:600;font-size:.95rem;color:var(--heading);white-space:nowrap}
+  .prog{height:6px;background:var(--line);border-radius:999px;overflow:hidden}
+  .prog i{display:block;height:100%;background:var(--accent);width:0}
+  .ibox{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .ibox div{height:7.5rem;border-radius:18px;border:2px solid var(--line);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);box-shadow:var(--shadow)}
+  .ibox div b{font-family:var(--fserif);font-size:2.6rem;line-height:1;font-weight:600}
+  .ibox div span{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase}
+  .ibox div.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+  .prompt{text-align:center;font-weight:600;font-size:1.05rem;min-height:1.6rem}
+  .resp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .resp button{padding:22px 8px;font-size:1.05rem;font-weight:600;background:var(--accent-soft);color:var(--accent);border:2px solid var(--accent)}
+  .resp button:disabled{opacity:.3;cursor:default}
+  .fb{min-height:1.5rem;text-align:center;font-size:.95rem;font-weight:500}
+  .fb .ok{color:var(--good)} .fb .no{color:var(--bad)}
+  .ahint{font-size:.8rem;color:var(--muted);text-align:center}
+
+  /* report */
+  .report{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:22px;display:flex;flex-direction:column;gap:22px}
+  .rhead{border-bottom:2px solid var(--accent);padding-bottom:14px;display:flex;flex-direction:column;gap:4px}
+  .rhead h2{font-size:1.45rem}
+  .meta{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:.88rem;margin:6px 0 0}
+  .meta dt{color:var(--muted)} .meta dd{margin:0;font-weight:500;min-width:0;overflow-wrap:anywhere}
+  .rsec{display:flex;flex-direction:column;gap:10px}
+  .rsec h3{font-size:1.08rem;display:flex;gap:8px;align-items:baseline}
+  .rsec h3 .n{font-family:var(--fmono);font-size:.8rem;color:var(--muted);font-weight:500}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{background:var(--accent-soft);border-radius:12px;padding:12px 14px}
+  .tile .v{font-family:var(--fserif);font-size:1.5rem;color:var(--heading);line-height:1.1;font-variant-numeric:tabular-nums}
+  .tile .k{font-size:.78rem;color:var(--muted)}
+  .tile.hl{background:var(--good-soft)} .tile.hl .v{color:var(--good)}
+  .tile.am{background:var(--amber-soft)} .tile.am .v{color:var(--amber)}
+  .chart{width:100%;height:auto;display:block}
+  .chart .ax{stroke:var(--muted);stroke-width:1}
+  .chart .gd{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+  .chart .ln{stroke:var(--accent);stroke-width:2.5;fill:none}
+  .chart .ln2{stroke:var(--c2);stroke-width:2.5;fill:none;stroke-dasharray:6 4}
+  .chart .st{stroke:var(--c2);stroke-width:3;fill:none;stroke-linejoin:round}
+  .chart .pt{fill:var(--accent)} .chart .pt2{fill:var(--c2)}
+  .chart .br{fill:var(--accent)} .chart .br2{fill:var(--c2)}
+  .chart text{fill:var(--muted);font-family:var(--fsans);font-size:10px}
+  .chart .vl{fill:var(--fg);font-size:11px;font-weight:600}
+  .chart .lbl{fill:var(--fg);font-size:11px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+  .legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .cap{font-size:.84rem;color:var(--muted)}
+  .tbl-wrap{overflow-x:auto}
+  table.tbl{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+  table.tbl th{text-align:left;font-weight:600;color:var(--muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;padding:6px 6px;border-bottom:1px solid var(--line)}
+  table.tbl td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.tbl td:first-child{color:var(--muted)}
+  .interp p{font-size:.93rem}
+  .interp p+p{margin-top:8px}
+  .classline{font-family:var(--fmono);font-size:.74rem;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--accent);color:var(--accent-text);padding:10px 18px;border-radius:999px;font-size:.88rem;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.show{opacity:1}
+  [hidden]{display:none!important}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media print{
+    :root{--bg:#fff;--surface:#fff;--fg:#000;--muted:#444;--line:#bbb;--accent:#1E2761;--accent-soft:#eef1f7;--heading:#1E2761;--good:#2E7D46;--good-soft:#e9f3ec;--amber:#B9791F;--amber-soft:#faf1df;--bad:#B4432F;--c2:#B9791F;color-scheme:light}
+    body{background:#fff}
+    .noprint,.toast{display:none!important}
+    .app{max-width:none;padding:0}
+    .report{box-shadow:none;border:none;padding:0}
+    .rsec,.tiles,table{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- WELCOME -->
+  <section id="screen-welcome" class="stack">
+    <div>
+      <p class="kicker">PSY8103P · Psychophysics · Part A</p>
+      <h1 style="font-size:1.9rem">Loudness Thresholds: Weber and Fechner</h1>
+      <p class="muted" style="margin-top:6px">How small a change in loudness can you notice, and does that change stay a fixed fraction of the sound? Method of constant stimuli, after Weber (1834) and Fechner (1860).</p>
+    </div>
+    <div class="card stack-sm">
+      <label class="field">Name
+        <input id="in-name" type="text" autocomplete="name" autocorrect="off" spellcheck="false" placeholder="Full name">
+      </label>
+      <label class="field">Class / Roll no.
+        <input id="in-roll" type="text" autocorrect="off" spellcheck="false" placeholder="e.g. MA Sem 1 · 23">
+      </label>
+      <details class="settings">
+        <summary>Experimenter settings</summary>
+        <div class="stack-sm">
+          <div class="grid2">
+            <label class="field">Trials per comparison
+              <select id="set-reps"><option value="6">6</option><option value="8" selected>8</option><option value="10">10</option></select>
+            </label>
+            <label class="field">Sound
+              <select id="set-sound"><option value="noise" selected>Hiss (white noise)</option><option value="tone">Pure tone, 1000 Hz</option></select>
+            </label>
+          </div>
+          <label class="field">Order of the two standards
+            <select id="set-order"><option value="random" selected>Random (counterbalances the class)</option><option value="SM">Soft first</option><option value="MS">Medium first</option></select>
+          </label>
+          <p class="muted small">Two standards 20 dB apart (100 times the sound energy). Seven comparisons per standard: −4, −2, −1, 0, +1, +2, +4 dB. Weber’s law holds better for noise than for pure tones.</p>
+        </div>
+      </details>
+    </div>
+    <p class="muted small">Open this link in <strong>Safari</strong> or <strong>Chrome</strong>, not inside WhatsApp or Instagram. You need <strong>earphones</strong> and about 12 minutes without interruption.</p>
+    <button class="btn" id="go-setup">Begin</button>
+  </section>
+
+  <!-- SETUP -->
+  <section id="screen-setup" class="stack" hidden>
+    <div><p class="kicker">Before you start</p><h2 style="font-size:1.4rem">Set up your sound</h2></div>
+    <div class="card">
+      <ul class="check">
+        <li><b class="n">1</b><span>Plug in or connect your <strong>earphones</strong>. Keep the same earphones throughout.</span></li>
+        <li><b class="n">2</b><span>On iPhone, turn <strong>silent mode off</strong> (the switch on the side should not show orange).</span></li>
+        <li><b class="n">3</b><span>Turn off sound effects such as Dolby, “adaptive sound” or an equaliser, if your phone has them.</span></li>
+        <li><b class="n">4</b><span>Sit somewhere quiet. Put the phone on Do Not Disturb so notifications don’t interrupt.</span></li>
+      </ul>
+    </div>
+    <div class="card stack-sm">
+      <p style="font-weight:600">Volume check</p>
+      <p class="small muted">Play both sounds. Adjust your phone’s volume until the <strong>softest is clearly audible</strong> and the <strong>loudest is comfortable</strong>, never loud. Nothing in the experiment is louder than this.</p>
+      <div class="vol">
+        <button id="vol-soft">▶ Softest sound</button>
+        <button id="vol-loud">▶ Loudest sound</button>
+      </div>
+      <p class="small"><strong>Do not change the volume after this point.</strong></p>
+    </div>
+    <button class="btn" id="go-overview" disabled>Both sounds are fine</button>
+  </section>
+
+  <!-- OVERVIEW -->
+  <section id="screen-overview" class="stack" hidden>
+    <div><p class="kicker">Instructions to the subject</p><h2 style="font-size:1.4rem">Which sound is louder?</h2></div>
+    <div class="card"><ol class="steps" id="ov-steps"></ol></div>
+    <div class="card small muted">Stay on this page until the report appears; leaving it is recorded in your report. If a trial is interrupted, it simply plays again.</div>
+    <button class="btn" id="go-practice">Start 4 practice trials</button>
+  </section>
+
+  <!-- TRIAL -->
+  <section id="screen-trial" hidden>
+    <div class="ahead"><span class="tag" id="t-tag">Practice</span><span class="ascore" id="t-count">1 / 4</span></div>
+    <div class="prog"><i id="t-prog"></i></div>
+    <div class="ibox"><div id="box1"><b>1</b><span>first</span></div><div id="box2"><b>2</b><span>second</span></div></div>
+    <p class="prompt" id="t-prompt">Listen…</p>
+    <div class="resp"><button id="r1" disabled>1st was louder</button><button id="r2" disabled>2nd was louder</button></div>
+    <div class="fb" id="t-fb" aria-live="polite"></div>
+    <p class="ahint">If you can’t tell, make your best guess. Guessing is part of the method.</p>
+  </section>
+
+  <!-- INTERIM -->
+  <section id="screen-interim" class="stack" hidden>
+    <div><p class="kicker" id="int-kicker">Practice done</p><h2 style="font-size:1.3rem" id="int-head">Now the real trials</h2></div>
+    <div class="card small" id="int-text"></div>
+    <button class="btn" id="int-go">Start</button>
+  </section>
+
+  <!-- REPORT -->
+  <section id="screen-report" class="stack" hidden>
+    <div class="report" id="report"></div>
+    <div class="stack-sm noprint">
+      <div class="row">
+        <button class="btn" id="btn-print">Print / Save PDF</button>
+        <button class="btn-ghost" id="btn-copy">Copy as text</button>
+      </div>
+      <button class="btn-ghost" id="btn-home">Back to start</button>
+    </div>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+<textarea id="copy-buf" readonly style="position:fixed;left:-9999px;top:0" aria-hidden="true" tabindex="-1"></textarea>
+
+<script>
+(function(){
+  "use strict";
+  var SCREENS=["welcome","setup","overview","trial","interim","report"];
+  var LEVELS=[-4,-2,-1,0,1,2,4];          // comparison minus standard, dB
+  var STD={S:-32,M:-12};                    // standard levels, dB re full scale
+  var LOUDEST=STD.M+6, SOFTEST=STD.S-4;     // practice uses ±6 dB at the medium standard
+  var DUR=0.4, GAP=0.4, LEAD=0.3;
+  var P=null, blk=null, trial=null, wake=null, token=0, playing=false, shownAt=0, intAction=null, heard={soft:false,loud:false};
+
+  // ---------- helpers ----------
+  function $(id){return document.getElementById(id);}
+  function show(n){SCREENS.forEach(function(s){$("screen-"+s).hidden=(s!==n);});window.scrollTo(0,0);shownAt=Date.now();}
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function pad(n){return (n<10?"0":"")+n;}
+  function fmtDate(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes());}
+  function dur(ms){var s=Math.round(ms/1000);return Math.floor(s/60)+" min "+pad(s%60)+" s";}
+  function f1(x){return (Math.round(x*10)/10).toFixed(1);}
+  function f2(x){return (Math.round(x*100)/100).toFixed(2);}
+  function sgn(x){return (x>0?"+":(x<0?"−":""))+f1(Math.abs(x));}
+  var tt=null;function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){t.classList.remove("show");},1900);}
+  function keepAwake(){try{if("wakeLock" in navigator){navigator.wakeLock.request("screen").then(function(w){wake=w;}).catch(function(){});}}catch(e){}}
+  function releaseWake(){try{if(wake)wake.release();}catch(e){}wake=null;}
+  function stdName(k){return k==="S"?"Soft":"Medium";}
+
+  // ---------- audio ----------
+  var actx=null, noiseBuf=null;
+  function ensureAudio(){
+    try{
+      if(navigator.audioSession){ try{ navigator.audioSession.type="playback"; }catch(e){} }
+      if(!actx){ var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return false; actx=new AC(); }
+      if(actx.state!=="running"){ var r=actx.resume(); if(r&&r.catch) r.catch(function(){}); }
+      if(!noiseBuf){ var n=Math.floor(actx.sampleRate*3); noiseBuf=actx.createBuffer(1,n,actx.sampleRate);
+        var d=noiseBuf.getChannelData(0); for(var i=0;i<n;i++) d[i]=Math.random()*2-1; }
+      return true;
+    }catch(e){ return false; }
+  }
+  function amp(db){ return Math.pow(10,db/20); }
+  function burst(t,db,kind){
+    var a=amp(db), g=actx.createGain(), src;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(a,t+0.02);
+    g.gain.setValueAtTime(a,t+DUR-0.02); g.gain.linearRampToValueAtTime(0,t+DUR);
+    if(kind==="tone"){ src=actx.createOscillator(); src.type="sine"; src.frequency.value=1000; src.connect(g); src.start(t); src.stop(t+DUR+0.03); }
+    else { src=actx.createBufferSource(); src.buffer=noiseBuf; src.connect(g);
+      var off=Math.random()*(noiseBuf.duration-DUR-0.2); src.start(t,off,DUR+0.03); }
+    g.connect(actx.destination);
+  }
+
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="hidden"){
+      if(P&&P.started&&!P.end) P.leaves++;
+      if(playing){ token++; playing=false; if(trial) trial.interrupted=true; }
+    } else {
+      if(P&&P.started&&!P.end){ keepAwake(); ensureAudio();
+        if(trial&&trial.interrupted){ trial.interrupted=false; setTimeout(playTrial,600); } }
+    }
+  });
+  window.addEventListener("beforeunload",function(e){ if(P&&P.started&&!P.end){ e.preventDefault(); e.returnValue=""; } });
+
+  // ---------- welcome & setup ----------
+  function initWelcome(){
+    token++; playing=false; trial=null;
+    try{var n=localStorage.getItem("md_name");if(n)$("in-name").value=n;var r=localStorage.getItem("md_roll");if(r)$("in-roll").value=r;}catch(e){}
+    show("welcome");
+  }
+  function goSetup(){
+    var nm=$("in-name").value.trim(), rl=$("in-roll").value.trim();
+    try{localStorage.setItem("md_name",nm);localStorage.setItem("md_roll",rl);}catch(e){}
+    var os=$("set-order").value;
+    var order= os==="SM"?["S","M"]: os==="MS"?["M","S"]: (Math.random()<0.5?["S","M"]:["M","S"]);
+    P={name:nm,roll:rl,reps:parseInt($("set-reps").value,10),sound:$("set-sound").value,orderSetting:os,order:order,
+       blocks:{},practice:[],leaves:0,replays:0,start:new Date(),end:null,started:false,part:0};
+    heard={soft:false,loud:false}; $("vol-soft").classList.remove("played"); $("vol-loud").classList.remove("played");
+    $("go-overview").disabled=true;
+    ensureAudio();
+    show("setup");
+  }
+  function playCheck(which){
+    if(!ensureAudio()){ toast("Sound is not available in this browser"); return; }
+    var t=actx.currentTime+0.12, db=which==="soft"?SOFTEST:LOUDEST;
+    burst(t,db,P.sound); burst(t+0.6,db,P.sound);
+    heard[which]=true; $(which==="soft"?"vol-soft":"vol-loud").classList.add("played");
+    if(heard.soft&&heard.loud) $("go-overview").disabled=false;
+  }
+  function goOverview(){
+    var n=LEVELS.length*P.reps*2;
+    $("ov-steps").innerHTML=
+      "<li>On every trial you will hear <strong>two short sounds</strong>, one after the other. The boxes <strong>1</strong> and <strong>2</strong> light up as each sound plays.</li>"+
+      "<li>Tap which one was <strong>louder</strong>. Sometimes the difference is obvious, often it is tiny, and sometimes there is none at all. Always give your best guess.</li>"+
+      "<li>There are two blocks, one with soft sounds and one with medium sounds, "+(n/2)+" trials each (about 3 minutes per block).</li>"+
+      "<li>There is no feedback in the real trials. Keep the volume and earphones exactly as they are.</li>";
+    show("overview");
+  }
+
+  // ---------- trials ----------
+  function makeBlock(key){
+    var list=[], r, li;
+    for(li=0;li<LEVELS.length;li++){
+      var firsts=[]; for(r=0;r<P.reps;r++) firsts.push(r<Math.floor(P.reps/2));
+      if(P.reps%2===1) firsts[P.reps-1]=Math.random()<0.5;
+      for(r=0;r<P.reps;r++) list.push({lvl:LEVELS[li],compFirst:firsts[r]});
+    }
+    return {key:key,std:STD[key],trials:shuffle(list),i:0,practice:false};
+  }
+  function startPractice(){
+    P.started=true; keepAwake(); ensureAudio();
+    var pr=[{lvl:6,compFirst:true},{lvl:6,compFirst:false},{lvl:-6,compFirst:true},{lvl:-6,compFirst:false}];
+    blk={key:"M",std:STD.M,trials:shuffle(pr),i:0,practice:true};
+    P.practice=blk.trials;
+    beginTrial();
+  }
+  function startBlock(){
+    var key=P.order[P.part];
+    blk=makeBlock(key); P.blocks[key]=blk; blk.t0=Date.now();
+    beginTrial();
+  }
+  function beginTrial(){
+    trial=blk.trials[blk.i]; trial.interrupted=false;
+    var tot=blk.trials.length;
+    $("t-tag").textContent=blk.practice?"Practice":(stdName(blk.key)+" sounds · block "+(P.part+1)+" of 2");
+    $("t-count").textContent=(blk.i+1)+" / "+tot;
+    $("t-prog").style.width=(100*blk.i/tot)+"%";
+    $("t-fb").innerHTML="";
+    show("trial");
+    setTimeout(playTrial,450);
+  }
+  function playTrial(){
+    if(!trial) return;
+    if(!ensureAudio()){ toast("Sound is not available in this browser"); return; }
+    var my=++token; playing=true;
+    $("r1").disabled=true; $("r2").disabled=true; $("t-prompt").textContent="Listen…";
+    var t0=actx.currentTime+LEAD, s=blk.std, c=blk.std+trial.lvl;
+    var d1=trial.compFirst?c:s, d2=trial.compFirst?s:c;
+    burst(t0,d1,P.sound); burst(t0+DUR+GAP,d2,P.sound);
+    var base=(t0-actx.currentTime)*1000;
+    setTimeout(function(){ if(my===token) $("box1").classList.add("on"); },base);
+    setTimeout(function(){ if(my===token) $("box1").classList.remove("on"); },base+DUR*1000);
+    setTimeout(function(){ if(my===token) $("box2").classList.add("on"); },base+(DUR+GAP)*1000);
+    setTimeout(function(){ if(my===token){ $("box2").classList.remove("on"); playing=false; trial.readyAt=Date.now();
+      $("r1").disabled=false; $("r2").disabled=false; $("t-prompt").textContent="Which sound was louder?"; } },base+(2*DUR+GAP)*1000+120);
+    setTimeout(function(){ if(my!==token){ $("box1").classList.remove("on"); $("box2").classList.remove("on"); } },base+(2*DUR+GAP)*1000+200);
+  }
+  function respond(which){
+    if(!trial||playing||$("r1").disabled) return;
+    if(Date.now()-(trial.readyAt||0)<150) return;
+    $("r1").disabled=true; $("r2").disabled=true;
+    var compInterval=trial.compFirst?1:2;
+    trial.resp=which; trial.compLouder=(which===compInterval); trial.rt=Date.now()-trial.readyAt;
+    if(blk.practice){
+      var louder= trial.lvl>0?compInterval:(compInterval===1?2:1), ok=(which===louder);
+      trial.correct=ok;
+      $("t-fb").innerHTML= ok?'<span class="ok">Correct.</span>':'<span class="no">Not quite: the '+(louder===1?"1st":"2nd")+' was louder.</span>';
+      setTimeout(nextTrial,1100);
+    } else {
+      setTimeout(nextTrial,350);
+    }
+  }
+  function nextTrial(){
+    blk.i++;
+    if(blk.i<blk.trials.length){ beginTrial(); return; }
+    trial=null;
+    if(blk.practice){
+      var nc=P.practice.filter(function(t){return t.correct;}).length;
+      showInterim("Practice done",nc>=3?"Now the real trials":"Practice once more?",
+        "<p>You got <strong>"+nc+" of 4</strong> practice trials right. "+(nc>=3?"Good. ":"These differences were large, so check your earphones and volume, and listen carefully. ")+
+        "The real differences are much smaller, and some trials have no difference at all.</p><p style='margin-top:8px'>Block 1 uses <strong>"+stdName(P.order[0]).toLowerCase()+"</strong> sounds.</p>",
+        nc>=3?"Start block 1":"Start block 1 anyway", startBlock, nc<3);
+      return;
+    }
+    blk.ms=Date.now()-blk.t0;
+    P.part++;
+    if(P.part<2){
+      showInterim("Block 1 complete","Half done","<p>Rest for a few seconds if you like. Do <strong>not</strong> touch the volume.</p><p style='margin-top:8px'>Block 2 uses <strong>"+stdName(P.order[1]).toLowerCase()+"</strong> sounds. The task is the same: which one was louder?</p>","Start block 2",startBlock,false);
+    } else finish();
+  }
+  function showInterim(k,h,html,btn,action,offerRepeat){
+    $("int-kicker").textContent=k; $("int-head").textContent=h;
+    $("int-text").innerHTML=html+(offerRepeat?'<p style="margin-top:12px"><button class="btn-ghost" id="int-rep">Repeat the practice</button></p>':"");
+    $("int-go").textContent=btn; intAction=action;
+    if(offerRepeat) $("int-rep").onclick=function(){ if(Date.now()-shownAt<700) return; startPractice(); };
+    show("interim");
+  }
+
+  // ---------- analysis ----------
+  function pav(p,w){ // pool adjacent violators: monotone non-decreasing
+    var blocks=p.map(function(v,i){return {v:v,w:w[i],n:1};});
+    var i=0;
+    while(i<blocks.length-1){
+      if(blocks[i].v>blocks[i+1].v+1e-12){
+        var a=blocks[i],b=blocks[i+1],nw=a.w+b.w;
+        blocks.splice(i,2,{v:(a.v*a.w+b.v*b.w)/nw,w:nw,n:a.n+b.n});
+        if(i>0) i--;
+      } else i++;
+    }
+    var out=[]; blocks.forEach(function(b){for(var k=0;k<b.n;k++) out.push(b.v);}); return out;
+  }
+  function cross(xs,ps,target){
+    if(ps[0]>=target) return {below:true};
+    for(var i=1;i<ps.length;i++){
+      if(ps[i]>=target&&ps[i-1]<target){ return {x: xs[i-1]+(target-ps[i-1])*(xs[i]-xs[i-1])/(ps[i]-ps[i-1])}; }
+    }
+    return {above:true};
+  }
+  function analyseBlock(b){
+    var rows=LEVELS.map(function(l){
+      var ts=b.trials.filter(function(t){return t.lvl===l;}), k=ts.filter(function(t){return t.compLouder;}).length;
+      return {lvl:l,n:ts.length,k:k,p:ts.length?k/ts.length:0};
+    });
+    var raw=rows.map(function(r){return r.p;}), sm=pav(raw,rows.map(function(r){return r.n;}));
+    var pse=cross(LEVELS,sm,0.5), ut=cross(LEVELS,sm,0.75), lt=cross(LEVELS,sm,0.25);
+    var dl=null, approx=false;
+    if(ut.x!==undefined&&lt.x!==undefined) dl=(ut.x-lt.x)/2;
+    else if(ut.x!==undefined&&pse.x!==undefined){ dl=ut.x-pse.x; approx=true; }
+    else if(lt.x!==undefined&&pse.x!==undefined){ dl=pse.x-lt.x; approx=true; }
+    if(dl!==null&&dl<0.05) dl=0.05;
+    var k=dl===null?null:(Math.pow(10,dl/10)-1);
+    // percent correct on trials with a real difference
+    var diff=b.trials.filter(function(t){return t.lvl!==0;}), corr=diff.filter(function(t){return (t.lvl>0)===t.compLouder;}).length;
+    return {key:b.key,rows:rows,smooth:sm,pse:pse,ut:ut,lt:lt,dl:dl,approx:approx,k:k,pc:diff.length?Math.round(100*corr/diff.length):0,
+            big:b.trials.filter(function(t){return Math.abs(t.lvl)===4;}),ms:b.ms||0};
+  }
+  function analyse(){
+    var S=analyseBlock(P.blocks.S), M=analyseBlock(P.blocks.M), A={S:S,M:M};
+    var big=S.big.concat(M.big), bigOK=big.filter(function(t){return (t.lvl>0)===t.compLouder;}).length;
+    A.bigPC=big.length?Math.round(100*bigOK/big.length):0;
+    A.valid=A.bigPC>=70;
+    if(S.k!==null&&M.k!==null){
+      A.ratio=M.k/S.k;
+      A.weberOK=A.ratio>=0.5&&A.ratio<=2;
+      A.absRatio=100*M.k/S.k;           // absolute energy JND, medium vs soft
+      A.dlAvg=(S.dl+M.dl)/2;
+      A.steps=20/A.dlAvg;
+    }
+    return A;
+  }
+
+  // ---------- charts ----------
+  function psychChart(A){
+    var W=340,H=230,pl=40,pr=12,pt=14,pb=40,iw=W-pl-pr,ih=H-pt-pb;
+    function x(v){return pl+(v+4)/8*iw;} function y(v){return pt+ih-v*ih;}
+    var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Psychometric functions for the soft and medium standards">';
+    [0.25,0.5,0.75].forEach(function(g){ s+='<line class="gd" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(g)+'" y2="'+y(g)+'"/>'; });
+    s+='<line class="ax" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/><line class="ax" x1="'+pl+'" x2="'+pl+'" y1="'+pt+'" y2="'+y(0)+'"/>';
+    [0,25,50,75,100].forEach(function(v){ s+='<text x="'+(pl-6)+'" y="'+(y(v/100)+3)+'" text-anchor="end">'+v+'%</text>'; });
+    LEVELS.forEach(function(l){ s+='<text x="'+x(l)+'" y="'+(y(0)+14)+'" text-anchor="middle">'+(l>0?"+":"")+l+'</text>'; });
+    s+='<text x="'+(pl+iw/2)+'" y="'+(H-6)+'" text-anchor="middle">comparison − standard (dB)</text>';
+    [["S","ln","pt"],["M","ln2","pt2"]].forEach(function(c){
+      var r=A[c[0]].rows, d=r.map(function(o,i){return (i?"L":"M")+x(o.lvl).toFixed(1)+" "+y(o.p).toFixed(1);}).join(" ");
+      s+='<path class="'+c[1]+'" d="'+d+'"/>';
+      r.forEach(function(o){ s+='<circle class="'+c[2]+'" cx="'+x(o.lvl).toFixed(1)+'" cy="'+y(o.p).toFixed(1)+'" r="3.5"/>'; });
+    });
+    return s+'</svg><div class="legend"><span><i style="background:var(--accent)"></i>Soft standard</span><span><i style="background:var(--c2)"></i>Medium standard</span></div>';
+  }
+  function absChart(A){
+    var W=340,H=200,pl=40,pr=12,pt=22,pb=34,iw=W-pl-pr,ih=H-pt-pb;
+    var a=A.S.k, b=100*A.M.k, mx=Math.max(a,b)*1.1;
+    function y(v){return pt+ih-v/mx*ih;}
+    var bw=70, x1=pl+iw*0.25-bw/2, x2=pl+iw*0.75-bw/2;
+    var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Just noticeable increase in sound energy at each standard">';
+    s+='<line class="ax" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/>';
+    s+='<rect class="br" x="'+x1+'" y="'+Math.min(y(a),y(0)-2)+'" width="'+bw+'" height="'+Math.max(2,y(0)-y(a))+'" rx="3"/>';
+    s+='<rect class="br2" x="'+x2+'" y="'+y(b)+'" width="'+bw+'" height="'+(y(0)-y(b))+'" rx="3"/>';
+    s+='<text class="vl" x="'+(x1+bw/2)+'" y="'+(Math.min(y(a),y(0)-2)-5)+'" text-anchor="middle">'+f2(a)+'</text>';
+    s+='<text class="vl" x="'+(x2+bw/2)+'" y="'+(y(b)-5)+'" text-anchor="middle">'+f1(b)+'</text>';
+    s+='<text x="'+(x1+bw/2)+'" y="'+(y(0)+14)+'" text-anchor="middle">Soft (energy 1)</text>';
+    s+='<text x="'+(x2+bw/2)+'" y="'+(y(0)+14)+'" text-anchor="middle">Medium (energy 100)</text>';
+    s+='<text x="'+(pl+iw/2)+'" y="'+(H-4)+'" text-anchor="middle">extra energy needed to notice a change (units of the soft sound)</text>';
+    return s+'</svg>';
+  }
+  function stairChart(A){
+    var W=340,H=220,pl=30,pr=14,pt=14,pb=40,iw=W-pl-pr,ih=H-pt-pb;
+    var N=Math.min(60,Math.floor(A.steps)), dl=A.dlAvg;
+    function x(e){return pl+(e-1)/99*iw;} function y(i){return pt+ih-i/Math.max(N,1)*ih;}
+    var d="M"+x(1).toFixed(1)+" "+y(0).toFixed(1), e=1;
+    for(var i=0;i<N;i++){ var e2=Math.min(100,Math.pow(10,(i+1)*dl/10)); d+=" L"+x(e2).toFixed(1)+" "+y(i).toFixed(1)+" L"+x(e2).toFixed(1)+" "+y(i+1).toFixed(1); e=e2; }
+    if(e<100) d+=" L"+x(100).toFixed(1)+" "+y(N).toFixed(1);
+    var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Fechner staircase built from your own just noticeable differences">';
+    s+='<line class="ax" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/><line class="ax" x1="'+pl+'" x2="'+pl+'" y1="'+pt+'" y2="'+y(0)+'"/>';
+    s+='<path class="st" d="'+d+'"/>';
+    s+='<text x="'+x(1)+'" y="'+(y(0)+14)+'" text-anchor="start">soft</text><text x="'+x(100)+'" y="'+(y(0)+14)+'" text-anchor="end">medium (100× energy)</text>';
+    s+='<text x="'+(pl+iw/2)+'" y="'+(H-6)+'" text-anchor="middle">sound energy →</text>';
+    s+='<text x="'+(pl+4)+'" y="'+(pt+8)+'">'+Math.round(A.steps)+' JND steps ↑</text>';
+    return s+'</svg>';
+  }
+
+  // ---------- report ----------
+  function pt(c){ return c.x!==undefined?sgn(c.x)+" dB":(c.below?"below −4 dB":"above +4 dB"); }
+  function interpretation(A){
+    var out=[], S=A.S, M=A.M;
+    if(!A.valid) out.push("<strong>Check the data first.</strong> On the easiest trials (±4 dB) you were right only "+A.bigPC+"% of the time. That usually means a sound problem (silent mode, volume too low, a loose earphone) or inattention, so the thresholds below should be treated with caution.");
+    if(S.dl!==null&&M.dl!==null){
+      out.push("Your difference threshold (DL) was <strong>"+f1(S.dl)+" dB</strong> at the soft standard and <strong>"+f1(M.dl)+" dB</strong> at the medium standard, Weber fractions of "+Math.round(100*S.k)+"% and "+Math.round(100*M.k)+"% of the sound energy.");
+      out.push(A.weberOK?
+        "The two fractions are similar (ratio "+f2(A.ratio)+"), which is what <strong>Weber’s law</strong> predicts: the just noticeable difference stays a constant fraction of the standard. In absolute terms, though, the medium sound needed about <strong>"+Math.round(A.absRatio)+" times</strong> more extra energy before you noticed a change, because it was 100 times stronger to begin with.":
+        "The two fractions differ noticeably (ratio "+f2(A.ratio)+"), so your data do not show a constant Weber fraction. Possible reasons: too few trials, background noise affecting the soft sounds, a lapse of attention in one block, or the known departure from Weber’s law for some sounds (the “near miss”, strongest for pure tones). The class average is a fairer test.");
+      out.push("<strong>Fechner’s step:</strong> if each JND is one equal step of sensation, the 20 dB gap between your two standards spans about <strong>"+Math.round(A.steps)+" steps</strong>. Figure 3 shows the staircase: every step is the same height, but each needs more extra energy than the last, which is why sensation grows with the logarithm of intensity.");
+    } else {
+      out.push("A difference threshold could not be calculated for "+(S.dl===null&&M.dl===null?"either standard":(S.dl===null?"the soft standard":"the medium standard"))+", because your responses did not cross the 25%/75% points within the tested range (±4 dB). This happens when the sound is hard to hear, when answers are random, or when every difference was easy. Compare with the class data.");
+    }
+    var ceTxt=[];
+    [S,M].forEach(function(b){ if(b.pse.x!==undefined) ceTxt.push(stdName(b.key).toLowerCase()+" "+sgn(b.pse.x)+" dB"); });
+    if(ceTxt.length) out.push("<strong>Constant error</strong> (PSE − standard): "+ceTxt.join(", ")+". A CE near 0 means no systematic bias; because the louder sound came first and second equally often, time errors were balanced across trials.");
+    out.push("<strong>Limitations:</strong> phone and earphone output is not calibrated, so levels are relative, not absolute decibels; background noise in the room raises thresholds for soft sounds; "+P.reps+" trials per point gives a rough curve; the curve was read by straight-line interpolation, the classical hand method.");
+    return out;
+  }
+  function classLine(A){
+    function v(x,f){return x===null||x===undefined?"NA":f(x);}
+    return ["WEBER",P.name||"-",P.roll||"-",(P.order[0]==="S"?"soft-first":"medium-first"),P.sound,"reps="+P.reps,
+      "DLsoft_dB="+v(A.S.dl,f2),"DLmed_dB="+v(A.M.dl,f2),"Ksoft="+v(A.S.k,f2),"Kmed="+v(A.M.k,f2),
+      "CEsoft="+(A.S.pse.x!==undefined?f2(A.S.pse.x):"NA"),"CEmed="+(A.M.pse.x!==undefined?f2(A.M.pse.x):"NA"),
+      "steps="+(A.steps?Math.round(A.steps):"NA"),"easy%="+A.bigPC,"leaves="+P.leaves].join(" | ");
+  }
+  function renderReport(A){
+    var S=A.S, M=A.M, ordTxt=P.order[0]==="S"?"Soft → Medium":"Medium → Soft", n=LEVELS.length*P.reps;
+    var html='<div class="rhead"><p class="kicker">PSY8103P · Experimental report · Psychophysics</p><h2>Difference Threshold for Loudness</h2>'+
+      '<dl class="meta"><dt>Subject</dt><dd>'+esc(P.name||"(not given)")+'</dd><dt>Class / Roll</dt><dd>'+esc(P.roll||"(not given)")+'</dd>'+
+      '<dt>Date</dt><dd>'+fmtDate(P.start)+'</dd><dt>Method</dt><dd>Constant stimuli, two-interval</dd><dt>Order</dt><dd>'+ordTxt+'</dd></dl></div>';
+    html+='<div class="rsec"><h3><span class="n">1</span>Aim</h3><p class="small">To determine the difference threshold (DL) for loudness at two intensities by the method of constant stimuli, and to test whether the DL is a constant fraction of the standard (Weber’s law).</p></div>';
+    html+='<div class="rsec"><h3><span class="n">2</span>Hypothesis</h3><p class="small">The DL, expressed as a fraction of the standard (Weber fraction), will be approximately the same at the soft and the medium standard, although the absolute change needed will be much larger at the medium standard.</p></div>';
+    html+='<div class="rsec"><h3><span class="n">3</span>Method</h3><p class="small">'+
+      '<strong>Stimuli:</strong> '+(P.sound==="noise"?"bursts of white noise":"1000 Hz pure tones")+', '+(DUR*1000)+' ms each with 20 ms ramps, '+(GAP*1000)+' ms apart. '+
+      '<strong>Standards:</strong> soft and medium, 20 dB apart (a 100-fold difference in sound energy), set relative to the subject’s comfortable volume. '+
+      '<strong>Comparisons:</strong> −4, −2, −1, 0, +1, +2, +4 dB relative to the standard, '+P.reps+' presentations each, in random order ('+n+' trials per standard). '+
+      '<strong>Task:</strong> two-interval judgement, “which was louder?”; the comparison came first on half the trials to balance the time error; no feedback. '+
+      '<strong>Conditions:</strong> self-administered on a phone with earphones after 4 practice trials; the subject left the page <strong>'+P.leaves+'</strong> time'+(P.leaves===1?"":"s")+'.</p></div>';
+    html+='<div class="rsec"><h3><span class="n">4</span>Results</h3><div class="tiles">'+
+      '<div class="tile"><div class="v">'+(S.dl===null?"NA":f1(S.dl)+" dB")+'</div><div class="k">DL, soft standard'+(S.approx?" (approx.)":"")+'</div></div>'+
+      '<div class="tile am"><div class="v">'+(M.dl===null?"NA":f1(M.dl)+" dB")+'</div><div class="k">DL, medium standard'+(M.approx?" (approx.)":"")+'</div></div>'+
+      '<div class="tile"><div class="v">'+(S.k===null?"NA":Math.round(100*S.k)+"%")+'</div><div class="k">Weber fraction (ΔI ÷ I), soft</div></div>'+
+      '<div class="tile am"><div class="v">'+(M.k===null?"NA":Math.round(100*M.k)+"%")+'</div><div class="k">Weber fraction (ΔI ÷ I), medium</div></div>'+
+      (A.ratio!==undefined?'<div class="tile '+(A.weberOK?"hl":"am")+'" style="grid-column:1/-1"><div class="v">'+(A.weberOK?"Consistent with Weber’s law":"Weber fraction not constant")+'</div><div class="k">Ratio of the two Weber fractions = '+f2(A.ratio)+' (treated as constant if between 0.5 and 2, allowing for the noise of a short experiment)</div></div>':"")+
+      '</div></div>';
+    html+='<div class="rsec"><h3><span class="n">4a</span>Psychometric functions</h3>'+psychChart(A)+
+      '<p class="cap">Figure 1. Percentage of trials on which the comparison was judged louder. The 25%, 50% and 75% points give the lower threshold, PSE and upper threshold.</p></div>';
+    var rowsHtml=LEVELS.map(function(l,i){ return '<tr><td>'+(l>0?"+":"")+l+' dB</td><td>'+S.rows[i].k+' / '+S.rows[i].n+' ('+Math.round(100*S.rows[i].p)+'%)</td><td>'+M.rows[i].k+' / '+M.rows[i].n+' ('+Math.round(100*M.rows[i].p)+'%)</td></tr>'; }).join("");
+    html+='<div class="rsec"><h3><span class="n">4b</span>Data and thresholds</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Comparison</th><th>Soft: “louder”</th><th>Medium: “louder”</th></tr></thead><tbody>'+rowsHtml+
+      '<tr><td>Lower threshold (25%)</td><td>'+pt(S.lt)+'</td><td>'+pt(M.lt)+'</td></tr>'+
+      '<tr><td>PSE (50%) = CE</td><td>'+pt(S.pse)+'</td><td>'+pt(M.pse)+'</td></tr>'+
+      '<tr><td>Upper threshold (75%)</td><td>'+pt(S.ut)+'</td><td>'+pt(M.ut)+'</td></tr>'+
+      '<tr><td>DL = (UT − LT) ÷ 2</td><td><strong>'+(S.dl===null?"NA":f2(S.dl)+" dB")+'</strong></td><td><strong>'+(M.dl===null?"NA":f2(M.dl)+" dB")+'</strong></td></tr>'+
+      '<tr><td>Correct on real differences</td><td>'+S.pc+'%</td><td>'+M.pc+'%</td></tr>'+
+      '</tbody></table></div><p class="cap">Table 1. Thresholds read from the curve by straight-line interpolation (after smoothing any reversals). Weber fraction = 10<sup>DL/10</sup> − 1.</p></div>';
+    if(A.ratio!==undefined){
+      html+='<div class="rsec"><h3><span class="n">4c</span>Weber’s law: same fraction, bigger change</h3>'+absChart(A)+
+        '<p class="cap">Figure 2. The just noticeable increase in sound energy at each standard, in units of the soft sound. The medium standard was 100 times stronger; if Weber’s law holds, its JND is also about 100 times larger.</p></div>';
+      html+='<div class="rsec"><h3><span class="n">4d</span>Fechner’s staircase from your data</h3>'+stairChart(A)+
+        '<p class="cap">Figure 3. Starting at the soft standard, each step adds one of your JNDs. All steps are the same height (one JND of sensation), but each needs more extra energy than the last: the logarithmic law.</p></div>';
+    }
+    html+='<div class="rsec interp"><h3><span class="n">5</span>Discussion</h3>'+interpretation(A).map(function(x){return '<p>'+x+'</p>';}).join("")+'</div>';
+    html+='<div class="rsec"><h3><span class="n">6</span>Conclusion</h3><p class="small">'+
+      (S.dl!==null&&M.dl!==null?("The difference threshold for loudness was "+f1(S.dl)+" dB at the soft and "+f1(M.dl)+" dB at the medium standard. "+(A.weberOK?"The Weber fraction was approximately constant, supporting Weber’s law for this subject.":"The Weber fraction was not constant for this subject; the hypothesis is not supported here, and the class average gives a better test.")):
+       "Thresholds could not be determined for both standards for this subject; see the discussion.")+'</p></div>';
+    html+='<div class="rsec"><h3><span class="n">·</span>Class data line</h3><p class="cap">Send this one line to your teacher so the class results can be combined.</p><div class="classline">'+esc(classLine(A))+'</div></div>';
+    $("report").innerHTML=html;
+  }
+  function finish(){
+    P.end=new Date(); releaseWake();
+    var A=analyse(); P.A=A; renderReport(A); show("report");
+  }
+  function reportText(){
+    var A=P.A, S=A.S, M=A.M, L=[];
+    L.push(classLine(A)); L.push("");
+    L.push("DIFFERENCE THRESHOLD FOR LOUDNESS | METHOD OF CONSTANT STIMULI (PSY8103P)");
+    L.push("Subject: "+(P.name||"-")+" | Class/Roll: "+(P.roll||"-")+" | Date: "+fmtDate(P.start));
+    L.push("Sound: "+P.sound+" | Order: "+(P.order[0]==="S"?"soft first":"medium first")+" | "+P.reps+" trials per comparison");
+    L.push("Comparison (dB): "+LEVELS.join(", "));
+    L.push("Soft  % louder: "+S.rows.map(function(r){return Math.round(100*r.p);}).join(", "));
+    L.push("Medium % louder: "+M.rows.map(function(r){return Math.round(100*r.p);}).join(", "));
+    L.push("DL soft = "+(S.dl===null?"NA":f2(S.dl)+" dB (K = "+Math.round(100*S.k)+"%)")+" | DL medium = "+(M.dl===null?"NA":f2(M.dl)+" dB (K = "+Math.round(100*M.k)+"%)"));
+    if(A.ratio!==undefined) L.push("Ratio of Weber fractions = "+f2(A.ratio)+" | JND steps between standards = "+Math.round(A.steps));
+    L.push("Left the page: "+P.leaves+" time(s)");
+    return L.join("\n");
+  }
+  function copyReport(){
+    var txt=reportText();
+    function fb(){ var b=$("copy-buf"); b.value=txt; b.select(); try{b.setSelectionRange(0,txt.length);}catch(e){} try{ document.execCommand("copy"); toast("Copied"); }catch(e){ toast("Copy failed, use Print instead"); } }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(function(){toast("Copied");},fb); } else fb();
+  }
+
+  // ---------- wire ----------
+  $("go-setup").onclick=goSetup;
+  $("vol-soft").onclick=function(){playCheck("soft");};
+  $("vol-loud").onclick=function(){playCheck("loud");};
+  $("go-overview").onclick=goOverview;
+  $("go-practice").onclick=function(){ if(Date.now()-shownAt<700) return; startPractice(); };
+  $("r1").onclick=function(){respond(1);};
+  $("r2").onclick=function(){respond(2);};
+  $("int-go").onclick=function(){ if(Date.now()-shownAt<900) return; if(intAction) intAction(); };
+  $("btn-print").onclick=function(){ window.print(); };
+  $("btn-copy").onclick=copyReport;
+  $("btn-home").onclick=initWelcome;
+  window.__wb={get P(){return P;},get trial(){return trial;}};
+  initWelcome();
+})();
+</script>
+</body>
+</html>
