@@ -229,7 +229,7 @@
     </div>
     <p class="prompt" id="t-prompt">Listen…</p>
     <div class="numrow">
-      <input id="t-in" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="number" aria-label="Your number" disabled>
+      <input id="t-in" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="number" aria-label="Your number" enterkeyhint="done">
       <button class="btn" id="t-ok" disabled>Next</button>
     </div>
     <div class="tools"><button class="btn-ghost" id="t-replay" disabled>↻ Replay sound</button><button class="btn-ghost" id="t-ref" disabled>Reference (10)</button></div>
@@ -266,7 +266,7 @@
   var SCREENS=["welcome","setup","overview","intro","trial","interim","report"];
   var DB=[-15,-10,-5,0,5,10,15];                         // loudness levels re reference, dB
   var LF=[0.354,0.5,0.707,1,1.414,2,2.828];              // line lengths re reference
-  var REF_DB=-21, TONE=0.8, MAXFRAC=0.9;                 // reference tone at -21 dBFS, loudest at -6 dBFS
+  var REF_DB=-24, TONE=0.7, MAXFRAC=0.9;                 // reference tone at -24 dBFS, loudest at -9 dBFS
   var GROUP=7;                                           // the reference is re-presented every 7 trials
   var P=null, blk=null, trial=null, wake=null, token=0, busy=false, shownAt=0, intAction=null, heard={soft:false,loud:false};
 
@@ -389,8 +389,8 @@
     show("trial");
     setTimeout(presentTrial,350);
   }
-  function setInput(on){ $("t-in").disabled=!on; $("t-ok").disabled=!on; $("t-ref").disabled=!on; $("t-replay").disabled=!on||trial.replays>=1;
-    if(on){ try{$("t-in").focus({preventScroll:true});}catch(e){} } }
+  function setInput(on){ $("t-ok").disabled=!on; $("t-ref").disabled=!on; $("t-replay").disabled=!on||!trial||trial.replays>=1;
+    if(on&&document.activeElement!==$("t-in")){ try{$("t-in").focus({preventScroll:true});}catch(e){} } }
   function stageClear(){ var s=$("stage"); s.classList.remove("on","ref"); $("bar").hidden=true; $("spk").hidden=true; $("slabel").textContent=""; }
   function drawLine(frac,isRef){
     var s=$("stage"), w=s.clientWidth-24, len=Math.max(8,Math.round(frac*MAXFRAC/LF[6]*w));
@@ -401,15 +401,16 @@
   function playInStage(db,isRef,my){
     var s=$("stage"); $("spk").hidden=false; $("bar").hidden=true; s.classList.toggle("ref",!!isRef);
     $("slabel").textContent=isRef?"Reference = 10":"New sound";
-    var lead=tone(db,0.08);
+    var lat=Math.min(0.4,(actx.outputLatency||0)+(actx.baseLatency||0));
+    var lead=tone(db,0.08)+lat*1000;
     return wait(lead,my).then(function(){ s.classList.add("on"); return wait(TONE*1000,my); }).then(function(){ s.classList.remove("on"); });
   }
   function presentTrial(){
     if(!trial) return;
-    var my=++token; busy=true; setInput(false); stageClear();
+    var my=++token; busy=true; setInput(false); stageClear(); $("t-in").value="";
     var p;
     if(trial.k==="L"){
-      if(!ensureAudio()){ toast("Sound is not available in this browser"); }
+      if(!ensureAudio()){ busy=false; $("t-prompt").textContent="Sound is not available in this browser. Open the link in Safari or Chrome."; return; }
       $("t-prompt").textContent= trial.withRef?"First the reference (10)…":"Listen…";
       p= trial.withRef ? playInStage(REF_DB,true,my).then(function(){ return wait(900,my); }).then(function(){ $("t-prompt").textContent="Now this sound…"; return playInStage(REF_DB+DB[trial.i],false,my); })
                        : playInStage(REF_DB+DB[trial.i],false,my);
@@ -422,7 +423,7 @@
     p.then(function(){ busy=false; trial.readyAt=Date.now(); setInput(true); }).catch(function(){});
   }
   function replay(){
-    if(busy||!trial||trial.k!=="L"||trial.replays>=1) return;
+    if(busy||!trial||trial.k!=="L"||trial.replays>=1||!ensureAudio()) return;
     trial.replays++; P.replays++;
     var my=++token; busy=true; setInput(false);
     playInStage(REF_DB+DB[trial.i],false,my).then(function(){ busy=false; setInput(true); $("slabel").textContent="Type your number"; }).catch(function(){});
@@ -433,6 +434,7 @@
     var my=++token; busy=true; setInput(false);
     var keep=$("t-in").value;
     if(trial.k==="L"){
+      if(!ensureAudio()){ busy=false; setInput(true); return; }
       playInStage(REF_DB,true,my).then(function(){ busy=false; setInput(true); $("t-in").value=keep; $("slabel").textContent="Type your number"; }).catch(function(){});
     } else {
       drawLine(1,true);

@@ -154,20 +154,20 @@
         <div class="stack-sm">
           <div class="grid2">
             <label class="field">Trials per comparison
-              <select id="set-reps"><option value="6">6</option><option value="8" selected>8</option><option value="10">10</option></select>
+              <select id="set-reps"><option value="6" selected>6</option><option value="8">8</option><option value="10">10</option></select>
             </label>
             <label class="field">Sound
-              <select id="set-sound"><option value="noise" selected>Hiss (white noise)</option><option value="tone">Pure tone, 1000 Hz</option></select>
+              <select id="set-sound"><option value="noise" selected>Soft hiss, like rain (pink noise)</option><option value="tone">Pure tone, 1000 Hz</option></select>
             </label>
           </div>
           <label class="field">Order of the two standards
             <select id="set-order"><option value="random" selected>Random (counterbalances the class)</option><option value="SM">Soft first</option><option value="MS">Medium first</option></select>
           </label>
-          <p class="muted small">Two standards 20 dB apart (100 times the sound energy). Seven comparisons per standard: −4, −2, −1, 0, +1, +2, +4 dB. Weber’s law holds better for noise than for pure tones.</p>
+          <p class="muted small">Two standards 20 dB apart (100 times the sound energy). Seven comparisons per standard: −4, −2, −1, 0, +1, +2, +4 dB. Weber’s law holds better for noise than for pure tones. 6 trials take about 4 minutes per student; 8 or 10 give smoother curves.</p>
         </div>
       </details>
     </div>
-    <p class="muted small">Open this link in <strong>Safari</strong> or <strong>Chrome</strong>, not inside WhatsApp or Instagram. You need <strong>earphones</strong> and about 12 minutes without interruption.</p>
+    <p class="muted small">Open this link in <strong>Safari</strong> or <strong>Chrome</strong>, not inside WhatsApp or Instagram. You need <strong>earphones</strong> and about 8–10 minutes without interruption.</p>
     <button class="btn" id="go-setup">Begin</button>
   </section>
 
@@ -241,9 +241,9 @@
   "use strict";
   var SCREENS=["welcome","setup","overview","trial","interim","report"];
   var LEVELS=[-4,-2,-1,0,1,2,4];          // comparison minus standard, dB
-  var STD={S:-32,M:-12};                    // standard levels, dB re full scale
+  var STD={S:-30,M:-10};                    // standard levels, dB re full scale (noise buffer peaks at 0.98)
   var LOUDEST=STD.M+6, SOFTEST=STD.S-4;     // practice uses ±6 dB at the medium standard
-  var DUR=0.4, GAP=0.4, LEAD=0.3;
+  var DUR=0.3, GAP=0.4, LEAD=0.3;
   var P=null, blk=null, trial=null, wake=null, token=0, playing=false, shownAt=0, intAction=null, heard={soft:false,loud:false};
 
   // ---------- helpers ----------
@@ -269,8 +269,17 @@
       if(navigator.audioSession){ try{ navigator.audioSession.type="playback"; }catch(e){} }
       if(!actx){ var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return false; actx=new AC(); }
       if(actx.state!=="running"){ var r=actx.resume(); if(r&&r.catch) r.catch(function(){}); }
-      if(!noiseBuf){ var n=Math.floor(actx.sampleRate*3); noiseBuf=actx.createBuffer(1,n,actx.sampleRate);
-        var d=noiseBuf.getChannelData(0); for(var i=0;i<n;i++) d[i]=Math.random()*2-1; }
+      if(!noiseBuf){ // pink noise (Paul Kellet's filter), normalised to a peak of 0.98
+        var n=Math.floor(actx.sampleRate*3); noiseBuf=actx.createBuffer(1,n,actx.sampleRate);
+        var d=noiseBuf.getChannelData(0), b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0, mx=0, i, w;
+        for(i=0;i<n;i++){ w=Math.random()*2-1;
+          b0=0.99886*b0+w*0.0555179; b1=0.99332*b1+w*0.0750759; b2=0.96900*b2+w*0.1538520;
+          b3=0.86650*b3+w*0.3104856; b4=0.55000*b4+w*0.5329522; b5=-0.7616*b5-w*0.0168980;
+          d[i]=b0+b1+b2+b3+b4+b5+b6+w*0.5362; b6=w*0.115926; }
+        var skip=Math.floor(actx.sampleRate*0.5); // let the filter settle, then drop the start
+        for(i=0;i<skip;i++) d[i]=d[i+skip];
+        for(i=0;i<n;i++){ var a=Math.abs(d[i]); if(a>mx) mx=a; }
+        for(i=0;i<n;i++) d[i]=d[i]/mx*0.98; }
       return true;
     }catch(e){ return false; }
   }
@@ -326,7 +335,7 @@
     $("ov-steps").innerHTML=
       "<li>On every trial you will hear <strong>two short sounds</strong>, one after the other. The boxes <strong>1</strong> and <strong>2</strong> light up as each sound plays.</li>"+
       "<li>Tap which one was <strong>louder</strong>. Sometimes the difference is obvious, often it is tiny, and sometimes there is none at all. Always give your best guess.</li>"+
-      "<li>There are two blocks, one with soft sounds and one with medium sounds, "+(n/2)+" trials each (about 3 minutes per block).</li>"+
+      "<li>There are two blocks, one with soft sounds and one with medium sounds, "+(n/2)+" trials each (about 2–3 minutes per block). The sounds are short and quiet.</li>"+
       "<li>There is no feedback in the real trials. Keep the volume and earphones exactly as they are.</li>";
     show("overview");
   }
@@ -365,13 +374,14 @@
   }
   function playTrial(){
     if(!trial) return;
-    if(!ensureAudio()){ toast("Sound is not available in this browser"); return; }
+    if(!ensureAudio()){ $("t-prompt").textContent="Sound is not available in this browser. Open the link in Safari or Chrome."; return; }
     var my=++token; playing=true;
     $("r1").disabled=true; $("r2").disabled=true; $("t-prompt").textContent="Listen…";
     var t0=actx.currentTime+LEAD, s=blk.std, c=blk.std+trial.lvl;
     var d1=trial.compFirst?c:s, d2=trial.compFirst?s:c;
     burst(t0,d1,P.sound); burst(t0+DUR+GAP,d2,P.sound);
-    var base=(t0-actx.currentTime)*1000;
+    var lat=Math.min(0.4,(actx.outputLatency||0)+(actx.baseLatency||0)); // Bluetooth earphones lag the screen
+    var base=(t0-actx.currentTime+lat)*1000;
     setTimeout(function(){ if(my===token) $("box1").classList.add("on"); },base);
     setTimeout(function(){ if(my===token) $("box1").classList.remove("on"); },base+DUR*1000);
     setTimeout(function(){ if(my===token) $("box2").classList.add("on"); },base+(DUR+GAP)*1000);
@@ -381,7 +391,7 @@
   }
   function respond(which){
     if(!trial||playing||$("r1").disabled) return;
-    if(Date.now()-(trial.readyAt||0)<150) return;
+    if(Date.now()-(trial.readyAt||0)<80) return;
     $("r1").disabled=true; $("r2").disabled=true;
     var compInterval=trial.compFirst?1:2;
     trial.resp=which; trial.compLouder=(which===compInterval); trial.rt=Date.now()-trial.readyAt;
@@ -557,7 +567,7 @@
     html+='<div class="rsec"><h3><span class="n">1</span>Aim</h3><p class="small">To determine the difference threshold (DL) for loudness at two intensities by the method of constant stimuli, and to test whether the DL is a constant fraction of the standard (Weber’s law).</p></div>';
     html+='<div class="rsec"><h3><span class="n">2</span>Hypothesis</h3><p class="small">The DL, expressed as a fraction of the standard (Weber fraction), will be approximately the same at the soft and the medium standard, although the absolute change needed will be much larger at the medium standard.</p></div>';
     html+='<div class="rsec"><h3><span class="n">3</span>Method</h3><p class="small">'+
-      '<strong>Stimuli:</strong> '+(P.sound==="noise"?"bursts of white noise":"1000 Hz pure tones")+', '+(DUR*1000)+' ms each with 20 ms ramps, '+(GAP*1000)+' ms apart. '+
+      '<strong>Stimuli:</strong> '+(P.sound==="noise"?"bursts of pink noise":"1000 Hz pure tones")+', '+(DUR*1000)+' ms each with 20 ms ramps, '+(GAP*1000)+' ms apart. '+
       '<strong>Standards:</strong> soft and medium, 20 dB apart (a 100-fold difference in sound energy), set relative to the subject’s comfortable volume. '+
       '<strong>Comparisons:</strong> −4, −2, −1, 0, +1, +2, +4 dB relative to the standard, '+P.reps+' presentations each, in random order ('+n+' trials per standard). '+
       '<strong>Task:</strong> two-interval judgement, “which was louder?”; the comparison came first on half the trials to balance the time error; no feedback. '+
